@@ -725,10 +725,14 @@ const lineTotal=c=>Math.round((num(c.meal)+mileage(c)+receipted(c))*100)/100;
 const rm2=v=>'RM '+num(v).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
 const ym=d=>(d||'').slice(0,7);
 const curYM=()=>today().slice(0,7);
+const cutDay=()=>{const n=parseInt(CS.cutoff,10);return n>=2&&n<=28?n:1};
+const claimYM=d=>{if(!d)return '';const k=d.slice(0,7);return cutDay()>1&&Number(d.slice(8,10))>=cutDay()?addMonth(k,1):k};
+const curClaimYM=()=>claimYM(today());
+const periodLabel=k=>{const c=cutDay();if(c===1)return monthName(k);const s=addMonth(k,-1)+'-'+z(c),e=k+'-'+z(c-1);return dmy(s)+' to '+dmy(e)};
 const monthName=(k,short)=>{const [y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString('en-GB',short?{month:'short'}:{month:'long',year:'numeric'})};
 const addMonth=(k,n)=>{const [y,m]=k.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+z(d.getMonth()+1)};
 const dmy=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
-let CS={claimant:'MOHD AMIRUL IZWAN BIN NOR AHZILI',department:'Sales',origin:'AIREI Sdn Bhd office',bossEmail:'',bossName:''};
+let CS={claimant:'MOHD AMIRUL IZWAN BIN NOR AHZILI',department:'Sales',origin:'AIREI Sdn Bhd office',bossEmail:'',bossName:'',cutoff:'21'};
 let assets=null,downloads=null;
 function loadScript(src){if(loadScript[src])return loadScript[src];return loadScript[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete loadScript[src];rej(new Error('Could not load '+src))};document.head.appendChild(s)})}
 async function saveFile(name,blob){
@@ -754,11 +758,12 @@ function openSettings(){editing={k:'settings'};
   <label class="wide">Claimant name (as on the claim form)<input id="s-claimant" value="${esc(CS.claimant)}"></label>
   <label>Department<input id="s-dept" value="${esc(CS.department)}"></label>
   <label>Usual starting point for trips<input id="s-origin" value="${esc(CS.origin)}"></label>
+  <label>Claim period starts on day<select id="s-cut">${[1,...Array.from({length:27},(_,i)=>i+2)].map(n=>`<option value="${n}"${n===cutDay()?' selected':''}>${n===1?'1 (calendar month)':n+' (e.g. '+n+' Nov to '+(n-1)+' Dec = December)'}</option>`).join('')}</select></label>
   <label>Boss / HOD name<input id="s-boss" value="${esc(CS.bossName||'')}"></label>
   <label>Boss / HOD email (for meeting reports)<input id="s-bossmail" type="email" value="${esc(CS.bossEmail||'')}"></label></form>
   <p class="note">Mileage rate is RM 0.70/km, from your company's claim form. Settings are saved in the Settings tab of your Google Sheet.</p>
   <div class="acts"><button class="btn" id="cancel" type="button">Cancel</button><button class="btn pri" id="s-save" type="button">Save</button></div>`;showModal()}
-async function saveSettings(){const v=id=>$(id).value.trim();const s={claimant:v('#s-claimant'),department:v('#s-dept'),origin:v('#s-origin'),bossName:v('#s-boss'),bossEmail:v('#s-bossmail')};
+async function saveSettings(){const v=id=>$(id).value.trim();const s={claimant:v('#s-claimant'),department:v('#s-dept'),origin:v('#s-origin'),bossName:v('#s-boss'),bossEmail:v('#s-bossmail'),cutoff:$('#s-cut').value};
   try{await db.doc('meta/settings').set(s);CS={...CS,...s};closeModal();toast('Settings saved')}catch(e){toast('Could not save settings.')}}
 
 // ----- claim entry -----
@@ -819,14 +824,14 @@ async function saveClaim(){const fm=$('#cf');if(!fm.reportValidity())return;cons
   try{await db.collection('claims').doc(cEdit.id).set(doc);closeModal();toast('Claim saved \u00b7 '+rm2(doc.total))}catch(e){$('#c-save').disabled=false;toast(e&&e.code==='quota_exceeded'?'Storage is full.':'Could not save the claim. Try again.')}}
 
 // ----- claims list -----
-function claimMonths(){const s=new Set(D.claims.map(c=>ym(c.date)).filter(Boolean));s.add(curYM());return [...s].sort().reverse()}
+function claimMonths(){const s=new Set(D.claims.map(c=>claimYM(c.date)).filter(Boolean));s.add(curClaimYM());return [...s].sort().reverse()}
 function missingDocs(c){const at=c.attachments||[];const w=[];if(num(c.km)>0&&!at.some(a=>a.kind==='Map / route'))w.push('map');if(num(c.toll)>0&&!at.some(a=>a.kind==='Toll statement'||a.kind==='Receipt'))w.push('toll statement');if(num(c.accommodation)>0&&!at.some(a=>a.kind==='Hotel bill'||a.kind==='Receipt'))w.push('hotel bill');if((num(c.entertainment)+num(c.sundries)+num(c.taxi)+num(c.air))>0&&!at.some(a=>a.kind==='Receipt'))w.push('receipt');return w}
 function claimsView(){
-  const m=ui.cm||curYM();const rows=D.claims.filter(c=>ym(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
+  const m=ui.cm||curClaimYM();const rows=D.claims.filter(c=>claimYM(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
   const tot=k=>rows.reduce((s,c)=>s+num(c[k]),0);const T=rows.reduce((s,c)=>s+lineTotal(c),0);
   const miss=rows.filter(c=>missingDocs(c).length).length;
-  return `<div class="head"><div><h1>My Claims</h1><p>${esc(monthName(m))} \u00b7 ${rows.length} line${rows.length===1?'':'s'} \u00b7 <b>${rm2(T)}</b></p></div><div class="sp">
-   <select id="cm" aria-label="Month">${claimMonths().map(k=>`<option value="${k}"${k===m?' selected':''}>${esc(monthName(k))}</option>`).join('')}</select>
+  return `<div class="head"><div><h1>My Claims</h1><p>${esc(monthName(m))} claim \u00b7 ${esc(periodLabel(m))} \u00b7 ${rows.length} line${rows.length===1?'':'s'} \u00b7 <b>${rm2(T)}</b></p></div><div class="sp">
+   <select id="cm" aria-label="Month">${claimMonths().map(k=>`<option value="${k}"${k===m?' selected':''}>${esc(monthName(k))} (${esc(periodLabel(k))})</option>`).join('')}</select>
    <button class="btn" type="button" id="c-settings">Settings</button><button class="btn pri" type="button" id="c-new">+ New claim</button></div></div>
   <div class="figs">
    <div class="fig"><div class="fig-n">${esc(rm2(T))}</div><small>total this month</small></div>
@@ -840,14 +845,14 @@ function claimsView(){
    <span class="note" style="margin-left:6px">Mark all lines as</span>${['Submitted','Approved','Paid'].map(s=>`<button class="btn sm" type="button" data-cmark="${s}">${s}</button>`).join('')}</div>
    ${rows.length>9?`<p class="note">More than 9 lines: the claim form comes as ${Math.ceil(rows.length/9)} files, because the company form has 9 rows.</p>`:''}</div>
   ${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Destination / purpose</th><th>Company</th><th>KM</th><th>Mileage</th><th>Meal</th><th>Receipts</th><th>Total</th><th>Docs</th><th>Status</th></tr></thead><tbody>${rows.map(c=>{const w=missingDocs(c);return `<tr data-open="claims:${esc(c.id)}"><td data-l="Date">${esc(dmy(c.date))}</td><td data-l="Destination">${esc(c.destination||'')}<br><span class="note">${esc(String(c.purpose||'').slice(0,70))}</span></td><td data-l="Company">${esc(nameOf('companies',c.companyId))}</td><td class="n" data-l="KM">${num(c.km)||''}</td><td class="n" data-l="Mileage">${num(c.km)?esc(rm2(mileage(c))):''}</td><td class="n" data-l="Meal">${num(c.meal)?esc(rm2(c.meal)):''}</td><td class="n" data-l="Receipts">${receipted(c)?esc(rm2(receipted(c))):''}</td><td class="n" data-l="Total"><b>${esc(rm2(lineTotal(c)))}</b></td><td data-l="Docs">${(c.attachments||[]).length} file${(c.attachments||[]).length===1?'':'s'}${w.length?` <span class="pill late">no ${w.join(', ')}</span>`:''}</td><td data-l="Status"><span class="pill ${c.status==='Paid'?'won':''}">${esc(c.status||'Draft')}</span></td></tr>`}).join('')}</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td class="n">${num(tot('km'))}</td><td class="n">${esc(rm2(tot('km')*RATE))}</td><td class="n">${esc(rm2(tot('meal')))}</td><td class="n">${esc(rm2(rows.reduce((s,c)=>s+receipted(c),0)))}</td><td class="n"><b>${esc(rm2(T))}</b></td><td colspan="2"></td></tr></tfoot></table></div>`:`<div class="card"><p class="empty">No claims for ${esc(monthName(m))} yet. Add one, or open a meeting and use \u201cAdd claim\u201d.</p></div>`}`}
-async function markMonth(s){const m=ui.cm||curYM();const rows=D.claims.filter(c=>ym(c.date)===m);if(!rows.length)return;
+async function markMonth(s){const m=ui.cm||curClaimYM();const rows=D.claims.filter(c=>claimYM(c.date)===m);if(!rows.length)return;
   const key={Submitted:'submittedOn',Approved:'approvedOn',Paid:'paidOn'}[s];
   for(const c of rows){const{id,...r}=c;const d={...r,status:s,updatedAt:new Date().toISOString()};if(!d[key])d[key]=today();if(s!=='Submitted'&&!d.submittedOn)d.submittedOn=today();try{await db.collection('claims').doc(id).set(d)}catch(e){toast('Could not update every line. Try again.');return}}
   toast(rows.length+' lines marked '+s)}
 
 // ----- Excel claim form -----
 async function buildClaimXlsx(){
-  const m=ui.cm||curYM();const rows=D.claims.filter(c=>ym(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
+  const m=ui.cm||curClaimYM();const rows=D.claims.filter(c=>claimYM(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
   if(!rows.length){toast('No claims in '+esc(monthName(m))+'.');return []}
   await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');if(!window.CLAIM_TPL_B64)window.CLAIM_TPL_B64=await GS('getTemplate');const bin=atob(window.CLAIM_TPL_B64);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const tpl=u8.buffer;
   const out=[];const n=Math.ceil(rows.length/9);
@@ -873,7 +878,7 @@ async function toJpeg(blob){const bmp=await createImageBitmap(blob);const cv=doc
 const shortName=()=>{const n=String(CS.claimant||'').split(/\s+bin\s+|\s+binti\s+/i)[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());return n.split(' ').slice(0,2).join(' ')};
 const KIND_ORDER={'Map / route':0,'Toll statement':1,'Hotel bill':2,'Receipt':3,'Other':4};
 async function buildClaimPdf(){
-  const m=ui.cm||curYM();const rows=D.claims.filter(c=>ym(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
+  const m=ui.cm||curClaimYM();const rows=D.claims.filter(c=>claimYM(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
   if(!rows.length){toast('No claims in '+esc(monthName(m))+'.');return null}
   await loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');const {PDFDocument,StandardFonts,rgb}=PDFLib;
   const pdf=await PDFDocument.create();const F=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -890,7 +895,7 @@ async function buildClaimPdf(){
   newPage();
   if(logo){const lw=170,lh=lw*logo.height/logo.width;pg.drawImage(logo,{x:ML,y:y-lh,width:lw,height:lh});y-=lh+22}
   T(title,ML,y,{size:17,bold:true,color:blue});y-=20;
-  T(`Claimant: ${CS.claimant}`,ML,y,{size:10.5});y-=15;T(`Department: ${CS.department}     Prepared: ${dmy(today())}     Mileage rate: RM 0.70/km`,ML,y,{size:10.5});y-=26;
+  T(`Claimant: ${CS.claimant}`,ML,y,{size:10.5});y-=15;T(`Department: ${CS.department}     Prepared: ${dmy(today())}     Mileage rate: RM 0.70/km`,ML,y,{size:10.5});y-=15;if(cutDay()>1){T('Claim period: '+periodLabel(m),ML,y,{size:10.5});y-=15}y-=11;
   const cols=[[ML,'Line',24],[ML+28,'Date',54],[ML+86,'Route',188],[ML+278,'KM',34],[ML+314,'Toll',44],[ML+362,'Hotel',46],[ML+412,'Other',44],[ML+458,'Total',57]];
   const head=()=>{pg.drawRectangle({x:ML-4,y:y-5,width:CW+8,height:18,color:pale});cols.forEach(([x,l])=>T(l,x,y,{size:9,bold:true}));y-=20};
   head();let tot={km:0,toll:0,hotel:0,other:0,all:0};const warn=[];
@@ -953,19 +958,19 @@ async function claimPdf(toDrive){const b=$(toDrive?'#c-pdf-drive':'#c-pdf');if(b
   catch(e){toast('Could not build the PDF: '+esc(e.message||e),8000)}finally{if(b)b.disabled=false}}
 
 // ----- Claims dashboard -----
-const payMonth=c=>c.paidOn?ym(c.paidOn):addMonth(ym(c.date),1);
+const payMonth=c=>c.paidOn?ym(c.paidOn):addMonth(claimYM(c.date),1);
 function claimDash(){
-  const yr=ui.cy||today().slice(0,4);const yrs=[...new Set(D.claims.map(c=>(c.date||'').slice(0,4)).filter(Boolean).concat(today().slice(0,4)))].sort().reverse();
-  const inYr=D.claims.filter(c=>(c.date||'').startsWith(yr));const cm=curYM();
+  const yr=ui.cy||today().slice(0,4);const yrs=[...new Set(D.claims.map(c=>claimYM(c.date).slice(0,4)).filter(Boolean).concat(curClaimYM().slice(0,4)))].sort().reverse();
+  const inYr=D.claims.filter(c=>claimYM(c.date).startsWith(yr));const cm=curClaimYM();
   const sum=(arr,f=lineTotal)=>arr.reduce((s,c)=>s+f(c),0);
-  const thisM=D.claims.filter(c=>ym(c.date)===cm);
+  const thisM=D.claims.filter(c=>claimYM(c.date)===cm);
   const awaiting=D.claims.filter(c=>c.status==='Submitted'),approved=D.claims.filter(c=>c.status==='Approved'),drafts=D.claims.filter(c=>!c.status||c.status==='Draft');
   const months=Array.from({length:12},(_,i)=>yr+'-'+z(i+1));
-  const per=months.map(k=>{const r=inYr.filter(c=>ym(c.date)===k);return {k,t:sum(r),paid:sum(r.filter(c=>c.status==='Paid')),km:r.reduce((s,c)=>s+num(c.km),0),n:r.length}});
+  const per=months.map(k=>{const r=inYr.filter(c=>claimYM(c.date)===k);return {k,t:sum(r),paid:sum(r.filter(c=>c.status==='Paid')),km:r.reduce((s,c)=>s+num(c.km),0),n:r.length}});
   const mx=Math.max(1,...per.map(p=>p.t));
   const coming={};D.claims.filter(c=>c.status!=='Paid').forEach(c=>{const k=payMonth(c);coming[k]=(coming[k]||0)+lineTotal(c)});
   const comingK=Object.keys(coming).sort();
-  const sel=ui.cdm||cm;const selR=D.claims.filter(c=>ym(c.date)===sel);
+  const sel=ui.cdm||cm;const selR=D.claims.filter(c=>claimYM(c.date)===sel);
   const cats=[['Mileage',sum(selR,mileage)],...EXP.map(([k,l])=>[l,sum(selR,c=>num(c[k]))])].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);const cmx=Math.max(1,...cats.map(x=>x[1]));
   const byCo={};inYr.forEach(c=>{const k=c.companyId||'';byCo[k]=(byCo[k]||0)+lineTotal(c)});const coRows=Object.entries(byCo).sort((a,b)=>b[1]-a[1]);
   const old=D.claims.filter(c=>(c.status==='Submitted'||c.status==='Approved')&&c.submittedOn&&c.submittedOn<=addDays(today(),-30));
