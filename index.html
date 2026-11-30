@@ -840,8 +840,8 @@ function claimsView(){
    <div class="fig ${miss?'alert':''}"><div class="fig-n">${miss}</div><small>lines missing a receipt or map</small></div>
   </div>
   <div class="card" style="margin-bottom:16px"><h2>Submit this month</h2><div class="rowacts">
-   <button class="btn pri" type="button" id="c-xls">Claim form (Excel)</button><button class="btn pri" type="button" id="c-pdf">Supporting documents (PDF)</button>
-   ${mcp?'<button class="btn" type="button" id="c-xls-drive">Save form to Google Drive</button><button class="btn" type="button" id="c-pdf-drive">Save documents to Google Drive</button>':'<span class="note">Files are saved to your Drive folder \u201cAIREI MyPalm CRM / Claims \x26amp; documents\u201d.</span>'}
+   <button class="btn pri" type="button" id="c-xls">Claim form (PDF)</button><button class="btn pri" type="button" id="c-pdf">Supporting documents (PDF)</button>
+   ${mcp?'<button class="btn" type="button" id="c-xls-drive">Save form to Google Drive</button><button class="btn" type="button" id="c-pdf-drive">Save documents to Google Drive</button>':'<span class="note">Files are saved to your Drive folder \u201cAIREI MyPalm CRM / Claims \x26amp; documents\u201d.</span>'}<button class="btn" type="button" id="c-xlsx" title="Same form as an Excel file">Excel version</button>
    <span class="note" style="margin-left:6px">Mark all lines as</span>${['Submitted','Approved','Paid'].map(s=>`<button class="btn sm" type="button" data-cmark="${s}">${s}</button>`).join('')}</div>
    ${rows.length>9?`<p class="note">More than 9 lines: the claim form comes as ${Math.ceil(rows.length/9)} files, because the company form has 9 rows.</p>`:''}</div>
   ${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Destination / purpose</th><th>Company</th><th>KM</th><th>Mileage</th><th>Meal</th><th>Receipts</th><th>Total</th><th>Docs</th><th>Status</th></tr></thead><tbody>${rows.map(c=>{const w=missingDocs(c);return `<tr data-open="claims:${esc(c.id)}"><td data-l="Date">${esc(dmy(c.date))}</td><td data-l="Destination">${esc(c.destination||'')}<br><span class="note">${esc(String(c.purpose||'').slice(0,70))}</span></td><td data-l="Company">${esc(nameOf('companies',c.companyId))}</td><td class="n" data-l="KM">${num(c.km)||''}</td><td class="n" data-l="Mileage">${num(c.km)?esc(rm2(mileage(c))):''}</td><td class="n" data-l="Meal">${num(c.meal)?esc(rm2(c.meal)):''}</td><td class="n" data-l="Receipts">${receipted(c)?esc(rm2(receipted(c))):''}</td><td class="n" data-l="Total"><b>${esc(rm2(lineTotal(c)))}</b></td><td data-l="Docs">${(c.attachments||[]).length} file${(c.attachments||[]).length===1?'':'s'}${w.length?` <span class="pill late">no ${w.join(', ')}</span>`:''}</td><td data-l="Status"><span class="pill ${c.status==='Paid'?'won':''}">${esc(c.status||'Draft')}</span></td></tr>`}).join('')}</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td class="n">${num(tot('km'))}</td><td class="n">${esc(rm2(tot('km')*RATE))}</td><td class="n">${esc(rm2(tot('meal')))}</td><td class="n">${esc(rm2(rows.reduce((s,c)=>s+receipted(c),0)))}</td><td class="n"><b>${esc(rm2(T))}</b></td><td colspan="2"></td></tr></tfoot></table></div>`:`<div class="card"><p class="empty">No claims for ${esc(monthName(m))} yet. Add one, or open a meeting and use \u201cAdd claim\u201d.</p></div>`}`}
@@ -868,7 +868,7 @@ async function buildClaimXlsx(){
     const buf=await wb.xlsx.writeBuffer();
     out.push({name:`Travel Claim ${monthName(m)}${n>1?` (${k+1} of ${n})`:''}.xlsx`,blob:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}
   return out}
-async function claimXlsx(toDrive){const b=$(toDrive?'#c-xls-drive':'#c-xls');if(b)b.disabled=true;
+async function claimXlsx(toDrive){const b=$('#c-xlsx');if(b)b.disabled=true;
   try{const files=await buildClaimXlsx();for(const f of files){if(toDrive)await driveSave(f.name,f.blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',false);else if(!(await saveFile(f.name,f.blob)))break}}
   catch(e){toast('Could not build the claim form: '+esc(e.message||e),8000)}finally{if(b)b.disabled=false}}
 
@@ -956,6 +956,74 @@ async function buildClaimPdf(){
 async function claimPdf(toDrive){const b=$(toDrive?'#c-pdf-drive':'#c-pdf');if(b){b.disabled=true}toast('Building the PDF\u2026',3000);
   try{const f=await buildClaimPdf();if(!f)return;if(toDrive)await driveSave(f.name,f.blob,'application/pdf',false);else await saveFile(f.name,f.blob)}
   catch(e){toast('Could not build the PDF: '+esc(e.message||e),8000)}finally{if(b)b.disabled=false}}
+
+// ---------- Travel Claim Form as PDF (same layout as the company form) ----------
+async function drawClaimForm(pdf,F,B,logo,rows,m){
+  const {rgb}=PDFLib;const W=842,H=595,ML=30,CW=W-60;
+  const ink=rgb(0.09,0.13,0.17),grey=rgb(0.38,0.43,0.5),blue=rgb(0.13,0.46,0.74),line=rgb(0.55,0.6,0.66),pale=rgb(0.91,0.95,0.98);
+  const cols=[['Date',52],['From',34],['To',34],['Meal Allow- ance (RM)',44],['KM',36],['Mileage (KM x 0.70)',50],['Toll / Parking',48],['Accom- modation',52],['Enter- tainment',52],['Sundries',44],['Taxi',38],['Air Travel Cost',40],['Total (RM)',54],['Job / Project No',92],['Advance Payment (RM)',50],['Balance (RM)',62]];
+  const X=[];let acc=ML;cols.forEach(c=>{X.push(acc);acc+=c[1]});
+  const money=v=>num(v)?num(v).toFixed(2):'';
+  const chunks=[];for(let i=0;i<rows.length;i+=9)chunks.push(rows.slice(i,i+9));if(!chunks.length)chunks.push([]);
+  const grand={meal:0,km:0,mil:0,toll:0,acc:0,ent:0,sun:0,taxi:0,air:0,tot:0,adv:0,bal:0};
+  rows.forEach(c=>{grand.meal+=num(c.meal);grand.km+=num(c.km);grand.mil+=mileage(c);grand.toll+=num(c.toll);grand.acc+=num(c.accommodation);grand.ent+=num(c.entertainment);grand.sun+=num(c.sundries);grand.taxi+=num(c.taxi);grand.air+=num(c.air);grand.tot+=lineTotal(c);grand.adv+=num(c.advance);grand.bal+=lineTotal(c)-num(c.advance)});
+  for(const [pi,chunk] of chunks.entries()){
+    const pg=pdf.addPage([W,H]);let y=H-30;
+    const T=(t,x,yy,o={})=>pg.drawText(pdfTxt(t),{x,y:yy,size:o.size||8,font:o.bold?B:F,color:o.color||ink});
+    const fitT=(t,w,size=7.5,f=F)=>{t=pdfTxt(t);while(t.length&&f.widthOfTextAtSize(t,size)>w)t=t.slice(0,-1);return t};
+    const box=(x,yy,w,h,fill)=>pg.drawRectangle({x,y:yy,width:w,height:h,borderColor:line,borderWidth:0.5,color:fill});
+    const cTxt=(t,x,w,yy,o={})=>{const s=fitT(t,w-4,o.size||7.5,o.bold?B:F);const tw=(o.bold?B:F).widthOfTextAtSize(s,o.size||7.5);T(s,o.left?x+3:o.right?x+w-3-tw:x+(w-tw)/2,yy,o)};
+    if(logo){const lw=150,lh=lw*logo.height/logo.width;pg.drawImage(logo,{x:ML,y:y-lh,width:lw,height:lh})}
+    const title='TRAVEL CLAIM FORM';T(title,W-ML-B.widthOfTextAtSize(title,16),y-14,{size:16,bold:true,color:blue});
+    T('AIREI SDN BHD',W-ML-B.widthOfTextAtSize('AIREI SDN BHD',10),y-30,{size:10,bold:true});
+    const r8='MILEAGE CLAIM RATE : RM 0.70/KM';T(r8,W-ML-F.widthOfTextAtSize(r8,8.5),y-43,{size:8.5,color:grey});
+    y-=62;
+    T('CLAIMANT :',ML,y,{size:9,bold:true});T(CS.claimant,ML+70,y,{size:9});
+    T('CLAIM PERIOD :',ML+420,y,{size:9,bold:true});T(periodLabel(m)+(cutDay()>1?'  ('+monthName(m)+' claim)':''),ML+505,y,{size:9});y-=14;
+    T('DEPARTMENT :',ML,y,{size:9,bold:true});T(CS.department,ML+70,y,{size:9});
+    T('LOCAL / OVERSEAS :',ML+420,y,{size:9,bold:true});T('LOCAL',ML+530,y,{size:9,bold:true});pg.drawEllipse({x:ML+530+B.widthOfTextAtSize('LOCAL',9)/2,y:y+3,xScale:22,yScale:8,borderColor:ink,borderWidth:0.8});
+    if(chunks.length>1)T(`Form ${pi+1} of ${chunks.length}`,W-ML-60,y,{size:8.5,color:grey});
+    y-=20;
+    // group header
+    const gh=14,hh=26,rh=15;const top=y;
+    const span=(a,b)=>[X[a],X[b]+cols[b][1]-X[a]];
+    box(X[0],top-gh,cols[0][1],gh,pale);
+    [[1,2,'TIME'],[4,5,'PRIVATE CAR (RM)'],[6,11,'RECEIPTED EXPENSES (RM)'],[14,15,'PAYMENT DETAILS']].forEach(([a,b,l])=>{const [x,w]=span(a,b);box(x,top-gh,w,gh,pale);cTxt(l,x,w,top-gh+4,{bold:true,size:7.5})});
+    [3,12,13].forEach(i=>box(X[i],top-gh,cols[i][1],gh,pale));
+    // column headers (2 lines)
+    cols.forEach(([l,w],i)=>{box(X[i],top-gh-hh,w,hh,pale);const words=l.split(' ');let l1='',l2='';for(const wd of words){if(!l2&&B.widthOfTextAtSize((l1?l1+' ':'')+wd,6.8)<=w-4)l1=(l1?l1+' ':'')+wd;else l2=(l2?l2+' ':'')+wd}
+      if(l2){cTxt(l1,X[i],w,top-gh-11,{bold:true,size:6.8});cTxt(l2,X[i],w,top-gh-20,{bold:true,size:6.8})}else cTxt(l1,X[i],w,top-gh-16,{bold:true,size:6.8})});
+    y=top-gh-hh;
+    for(let r=0;r<9;r++){const c=chunk[r];y-=rh;cols.forEach(([,w],i)=>box(X[i],y,w,rh));if(!c)continue;const ty=y+5;
+      const v=[dmy(c.date),c.timeFrom||'',c.timeTo||'',money(c.meal),num(c.km)?String(num(c.km)):'',num(c.km)?mileage(c).toFixed(2):'',money(c.toll),money(c.accommodation),money(c.entertainment),money(c.sundries),money(c.taxi),money(c.air),lineTotal(c).toFixed(2),c.jobNo||nameOf('companies',c.companyId)||'',num(c.advance).toFixed(2),(lineTotal(c)-num(c.advance)).toFixed(2)];
+      v.forEach((s,i)=>cTxt(s,X[i],cols[i][1],ty,{right:i>=3&&i!==13,left:i===13,bold:i===12}))}
+    // total row (page subtotal, grand total on last page)
+    const sub=k=>chunk.reduce((s,c)=>s+k(c),0);const last=pi===chunks.length-1;
+    const tv=[chunks.length>1?(last?'Grand total':'Subtotal'):'Total','','',null,null,null,null,null,null,null,null,null,null,'',null,null];
+    const G=chunks.length>1&&last?grand:{meal:sub(c=>num(c.meal)),km:sub(c=>num(c.km)),mil:sub(mileage),toll:sub(c=>num(c.toll)),acc:sub(c=>num(c.accommodation)),ent:sub(c=>num(c.entertainment)),sun:sub(c=>num(c.sundries)),taxi:sub(c=>num(c.taxi)),air:sub(c=>num(c.air)),tot:sub(lineTotal),adv:sub(c=>num(c.advance)),bal:sub(c=>lineTotal(c)-num(c.advance))};
+    const tvals={3:G.meal.toFixed(2),4:String(G.km),5:G.mil.toFixed(2),6:G.toll.toFixed(2),7:G.acc.toFixed(2),8:G.ent.toFixed(2),9:G.sun.toFixed(2),10:G.taxi.toFixed(2),11:G.air.toFixed(2),12:G.tot.toFixed(2),14:G.adv.toFixed(2),15:G.bal.toFixed(2)};
+    y-=rh+2;cols.forEach(([,w],i)=>box(X[i],y,w,rh+2,pale));
+    cTxt(tv[0],X[0],cols[0][1]+cols[1][1]+cols[2][1],y+6,{bold:true,left:true});
+    Object.entries(tvals).forEach(([i,s])=>cTxt(s,X[i],cols[i][1],y+6,{bold:true,right:true}));
+    // purpose of travel
+    y-=20;const pc=[['Date',70],['Destination',230],['Purpose for travel',CW-300]];let px=ML;const PX=pc.map(([,w])=>{const x=px;px+=w;return x});
+    pc.forEach(([l,w],i)=>{box(PX[i],y,w,14,pale);cTxt(l,PX[i],w,y+4,{bold:true,size:7.5})});
+    for(let r=0;r<9;r++){const c=chunk[r];y-=15;pc.forEach(([,w],i)=>box(PX[i],y,w,15));if(!c)continue;
+      cTxt(dmy(c.date),PX[0],pc[0][1],y+5);cTxt(c.destination||'',PX[1],pc[1][1],y+5,{left:true});cTxt([c.purpose,nameOf('companies',c.companyId)].filter(Boolean).join(' - '),PX[2],pc[2][1],y+5,{left:true})}
+    y-=13;T('*Please attach Waze or Google Maps printout for mileage verification. Supporting documents are attached in the Support Document.',ML,y,{size:7.5,color:grey,});
+    // signatures
+    y-=32;const sw=(CW-30)/4;['Claimant\'s Signature','Approved By (HOD)','Checked & Verified by (Finance / HR)','Date'].forEach((l,i)=>{const x=ML+i*(sw+10);pg.drawLine({start:{x,y},end:{x:x+sw,y},thickness:0.7,color:ink});T(l,x,y-10,{size:7.5,color:grey})});
+  }
+  return chunks.length}
+async function claimFormPdf(toDrive){const m=ui.cm||curClaimYM();const rows=D.claims.filter(c=>claimYM(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
+  if(!rows.length){toast('No claims in '+esc(monthName(m))+'.');return}
+  const b=$(toDrive?'#c-xls-drive':'#c-xls');if(b)b.disabled=true;toast('Building the claim form...',3000);
+  try{await loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');const {PDFDocument,StandardFonts}=PDFLib;const pdf=await PDFDocument.create();const F=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold);
+    let logo=null;try{const r=await fetch(window.AIREI_PNG);if(r.ok)logo=await pdf.embedPng(new Uint8Array(await r.arrayBuffer()))}catch(e){}
+    pdf.setTitle('Travel Claim Form - '+monthName(m));await drawClaimForm(pdf,F,B,logo,rows,m);const bytes=await pdf.save();
+    const name=`${shortName()} - Travel Claim Form - ${monthName(m)}.pdf`,blob=new Blob([bytes],{type:'application/pdf'});
+    if(toDrive)await driveSave(name,blob,'application/pdf',false);else await saveFile(name,blob)}
+  catch(e){toast('Could not build the claim form: '+esc(e.message||e),8000)}finally{if(b)b.disabled=false}}
 
 // ----- Claims dashboard -----
 const payMonth=c=>c.paidOn?ym(c.paidOn):addMonth(claimYM(c.date),1);
@@ -1143,7 +1211,7 @@ async function saveMeeting(){const f=$('#mf');if(!f.reportValidity())return;
 
 document.addEventListener('click',async e=>{
   if(!e.target.closest('#topmenu,#b-more')){const tp=document.querySelector('.top');if(tp)tp.classList.remove('open')}
-  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
+  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-xlsx,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
   if(!t||e.target.closest('select,input[type=checkbox]'))return;
   if(t.dataset.mtype&&mEdit){mEdit.type=t.dataset.mtype;document.querySelectorAll('#m-types button').forEach(b=>b.classList.toggle('on',b.dataset.mtype===mEdit.type));mEdit.autoTitle&&mEdit.autoTitle();return}
   if(t.dataset.venue&&mEdit){mEdit.venue=t.dataset.venue;document.querySelectorAll('#m-venue button').forEach(b=>b.classList.toggle('on',b.dataset.venue===mEdit.venue));$('#m-placelbl').textContent=(VENUES.find(x=>x[0]===mEdit.venue)||VENUES[3])[1];return}
@@ -1154,8 +1222,9 @@ document.addEventListener('click',async e=>{
   if(t.id==='c-settings')return openSettings();
   if(t.id==='s-save')return saveSettings();
   if(t.id==='c-save')return saveClaim();
-  if(t.id==='c-xls')return claimXlsx(false);
-  if(t.id==='c-xls-drive')return claimXlsx(true);
+  if(t.id==='c-xls')return claimFormPdf(false);
+  if(t.id==='c-xls-drive')return claimFormPdf(true);
+  if(t.id==='c-xlsx')return claimXlsx(false);
   if(t.id==='c-pdf')return claimPdf(false);
   if(t.id==='c-pdf-drive')return claimPdf(true);
   if(t.dataset.cmark)return markMonth(t.dataset.cmark);
