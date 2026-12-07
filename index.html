@@ -140,6 +140,16 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 fieldset.mods{border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 12px;padding:10px 12px}
 fieldset.mods legend{font-size:13px;font-weight:600;color:var(--mute);padding:0 4px}
 .list.att li{align-items:center;flex-wrap:wrap}
+.form .stops{grid-column:1/-1}
+.stops{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft)}
+.stops-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:8px}
+.stoplist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.stoplist li{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center}
+.stoplist .sn{width:24px;height:24px;border-radius:50%;background:var(--palm);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.stoplist input{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:15px;width:100%;box-sizing:border-box}
+.stoplist .sb{display:flex;gap:4px}
+.stops .rowacts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (max-width:640px){.stoplist li{grid-template-columns:26px minmax(0,1fr) auto}.stoplist li [data-splace]{grid-column:2;grid-row:1}.stoplist li .sb{grid-column:3;grid-row:1}.stoplist li [data-snote]{grid-column:2/-1;grid-row:2}.stoplist li .sn{grid-row:1}}
 .list.att select,.list.att input{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px}
 .list.att input{flex:1 1 140px}
 tfoot td{padding:10px 12px;background:var(--soft);font-variant-numeric:tabular-nums}
@@ -770,6 +780,14 @@ async function saveSettings(){const v=id=>$(id).value.trim();const s={claimant:v
 let cEdit=null;
 function attRows(){return cEdit.att.map((a,i)=>`<li><span class="what"><b>${esc(a.name||'file')}</b><small>${esc(a.type||'')}</small></span><select data-akind="${i}" aria-label="Document type">${['Map / route','Toll statement','Hotel bill','Receipt','Other'].map(k=>`<option${k===a.kind?' selected':''}>${k}</option>`).join('')}</select><input data-alabel="${i}" placeholder="Label, e.g. Toll PLUS" value="${esc(a.label||'')}" aria-label="Label"><a class="btn sm" href="${esc(a.url||('https://drive.google.com/file/d/'+a.id+'/view'))}" target="_blank" rel="noopener">View</a><button class="btn sm warn" type="button" data-arem="${i}">Remove</button></li>`).join('')}
 function claimTotalsHtml(c){return `<b>${rm2(lineTotal(c))}</b> <span class="note">= meal ${rm2(c.meal)} + mileage ${num(c.km)} km \u00d7 0.70 = ${rm2(mileage(c))} + receipts ${rm2(receipted(c))}</span>`}
+const stopOpts=()=>[...new Set([...D.companies.map(c=>c.name),...D.meetings.map(m=>m.place),CS.origin].map(x=>String(x||'').trim()).filter(Boolean))].sort();
+function stopRows(){return cEdit.stops.map((s,i)=>`<li><span class="sn">${i+1}</span><input data-splace="${i}" list="dl-stops" autocomplete="off" placeholder="Estate / place" aria-label="Stop ${i+1} place" value="${esc(s.place)}"><input data-snote="${i}" placeholder="What you did, e.g. MyPalm demo" aria-label="Stop ${i+1} note" value="${esc(s.note)}"><span class="sb"><button class="btn sm" type="button" data-sup="${i}"${i?'':' disabled'} aria-label="Move stop up" title="Move up">\x26#8593;</button><button class="btn sm warn" type="button" data-srem="${i}" aria-label="Remove stop" title="Remove">\x26#10005;</button></span></li>`).join('')}
+function composeStops(){const f=$('#cf').elements;const st=cEdit.stops.filter(s=>s.place.trim());if(!st.length)return;const org=f.origin.value.trim()||CS.origin;
+  const route=st.map(s=>s.place.trim());if(cEdit.ret&&org&&route[route.length-1].toLowerCase()!==org.toLowerCase())route.push(org);
+  f.destination.value=route.join(' \u2013 ');
+  f.purpose.value=st.map(s=>s.note.trim()?s.place.trim()+': '+s.note.trim():s.place.trim()).join('. ');
+  if(f.companyId&&!f.companyId.value.trim()){const c=D.companies.find(c=>String(c.name).trim().toLowerCase()===st[0].place.trim().toLowerCase());if(c)f.companyId.value=c.name}
+  $('#cf').dispatchEvent(new Event('input'))}
 function readClaimForm(){const f=$('#cf').elements;const o={};
   for(const k of ['date','status','timeFrom','timeTo','origin','destination','purpose','companyId','meetingId','jobNo','notes'])o[k]=f[k]?f[k].value.trim():'';
   for(const k of ['km','meal','toll','accommodation','entertainment','sundries','taxi','air','advance'])o[k]=f[k]&&f[k].value!==''?Number(f[k].value):0;
@@ -780,16 +798,23 @@ function openClaim(id,pre={}){
   const r=old?{...old}:{date:today(),status:'Draft',origin:CS.origin,...pre};
   if(!old&&pre.meetingId){const m=byId('meetings',pre.meetingId);if(m){r.date=m.date||r.date;r.companyId=m.companyId;r.destination=m.place||nameOf('companies',m.companyId);r.purpose=r.purpose||(m.title+' \u00b7 '+nameOf('companies',m.companyId));r.timeFrom=m.time||''}}
   cEdit={id:id||db.collection('claims').doc().id,isNew:!old,att:[...(old&&old.attachments||[])],base:old||{}};editing={k:'claim'};
+  {const org=String(r.origin||CS.origin||'').trim().toLowerCase();let st=Array.isArray(r.stops)?r.stops.map(x=>({place:x.place||'',note:x.note||''})):null;let ret=r.returnHome!==undefined?r.returnHome!==false&&r.returnHome!=='FALSE':true;
+   if(!st){const p=String(r.destination||'').split(/\s+[\u2013\u2014-]\s+|\s*->\s*/).map(x=>x.trim()).filter(Boolean);if(p.length>1&&p[p.length-1].toLowerCase()===org)p.pop();else if(p.length)ret=old?false:ret;st=p.map(x=>({place:x,note:''}))}
+   if(!st.length)st=[{place:'',note:''}];cEdit.stops=st;cEdit.ret=ret}
   const F=(f,l,t='text',x)=>field('claims',[f,l,t,x],r[f]);
   const meets=D.meetings.slice().sort((a,b)=>a.date<b.date?1:-1);
   $('#sheet').innerHTML=`<h2>${old?'Edit':'New'} claim</h2><form id="cf" class="form" onsubmit="return false">
   ${F('date','Date','date',1)}${F('status','Status','select',CL_STATUS)}
   ${F('timeFrom','Time from','time')}${F('timeTo','Time to','time')}
-  ${F('origin','Trip from')}<label>Destination / route (put \u2013 between stops)<input name="destination" id="f-destination" value="${esc(r.destination||'')}" placeholder="Perak Motor \u2013 Cititel Express Ipoh"></label>
+  ${F('origin','Trip from')}${F('jobNo','Job / Project No')}
+  <div class="wide stops"><div class="stops-h"><b>Stops for the day</b><span class="note">Add each estate or place in the order you went</span></div>
+  <ol class="stoplist" id="c-stops">${stopRows()}</ol><datalist id="dl-stops">${stopOpts().map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
+  <div class="rowacts"><button class="btn sm pri" type="button" id="s-add">+ Add stop</button><label class="chk"><input type="checkbox" id="s-ret"${cEdit.ret?' checked':''}> Return to start at end of day</label></div></div>
+  <label class="wide">Full route (filled in from your stops, you can still edit)<input name="destination" id="f-destination" value="${esc(r.destination||'')}" placeholder="Sime Darby Guthrie Estate \u2013 IOI Pamol Estate \u2013 AIREI Sdn Bhd"></label>
   <label class="wide">Purpose of travel<textarea name="purpose" id="f-purpose">${esc(r.purpose)}</textarea></label>
   ${F('companyId','Company','ref:companies')}
   <label>Meeting (pick or type)<input name="meetingId" id="f-meetingId" list="dl-f-meetingId" autocomplete="off" placeholder="Type or pick a meeting" value="${esc(r.meetingId?meetLabel(byId('meetings',r.meetingId)):(r.meetingText||''))}"><datalist id="dl-f-meetingId">${meets.map(m=>`<option value="${esc(meetLabel(m))}"></option>`).join('')}</datalist></label>
-  ${F('jobNo','Job / Project No')}${F('km','Distance (km)','number')}
+  ${F('km','Total distance for the day (km)','number')}
   ${EXP.map(([k,l])=>F(k,l+' (RM)','number')).join('')}
   ${F('advance','Advance payment (RM)','number')}
   <label class="wide">Notes<textarea name="notes" id="f-notes">${esc(r.notes)}</textarea></label></form>
@@ -800,6 +825,14 @@ function openClaim(id,pre={}){
   <div class="acts">${old?`<button class="btn warn l" id="c-del" type="button">Delete</button>`:''}<button class="btn" id="cancel" type="button">Cancel</button><button class="btn pri" id="c-save" type="button">Save claim</button></div>`;
   const upd=()=>{const o=readClaimForm();$('#c-total').innerHTML=claimTotalsHtml(o);const org=o.origin||CS.origin;const stops=String(o.destination||'').split(/\s+[\u2013\u2014-]\s+|\s*->\s*/).map(s=>s.trim()).filter(Boolean);const dst=stops.pop();$('#c-map').href=dst?'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(org)+'&destination='+encodeURIComponent(dst)+(stops.length?'&waypoints='+encodeURIComponent(stops.join('|')):'')+'&travelmode=driving':'https://www.google.com/maps'};
   $('#cf').addEventListener('input',upd);upd();
+  const sb=$('#c-stops');
+  sb.addEventListener('input',e=>{const t=e.target;if(t.dataset.splace!==undefined)cEdit.stops[+t.dataset.splace].place=t.value;else if(t.dataset.snote!==undefined)cEdit.stops[+t.dataset.snote].note=t.value;else return;e.stopPropagation();composeStops()});
+  sb.addEventListener('click',e=>{const t=e.target.closest('[data-srem],[data-sup]');if(!t)return;e.preventDefault();e.stopPropagation();
+    if(t.dataset.srem!==undefined){cEdit.stops.splice(+t.dataset.srem,1);if(!cEdit.stops.length)cEdit.stops.push({place:'',note:''})}
+    else{const i=+t.dataset.sup;if(i>0)[cEdit.stops[i-1],cEdit.stops[i]]=[cEdit.stops[i],cEdit.stops[i-1]]}
+    sb.innerHTML=stopRows();composeStops()});
+  $('#s-add').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();cEdit.stops.push({place:'',note:''});sb.innerHTML=stopRows();const ins=sb.querySelectorAll('[data-splace]');ins[ins.length-1].focus()});
+  $('#s-ret').addEventListener('change',e=>{e.stopPropagation();cEdit.ret=e.target.checked;composeStops()});
   $('#c-file').addEventListener('change',e=>uploadAtt([...e.target.files]));
   $('#c-cam').addEventListener('change',e=>{uploadAtt([...e.target.files]);e.target.value=''});
   showModal()}
@@ -818,7 +851,7 @@ async function uploadAtt(files){
     catch(e){toast('Upload failed for '+esc(f.name)+' ('+esc(e&&e.code||e&&e.message||'error')+').',7000)}}
   $('#c-file').value=''}
 async function saveClaim(){const fm=$('#cf');if(!fm.reportValidity())return;const o=readClaimForm();try{o.companyId=await resolveRef('companies',o.companyId);const mt=o.meetingId;const mm=D.meetings.find(m=>meetLabel(m)===mt);o.meetingId=mm?mm.id:'';o.meetingText=mm?'':mt;if(mm&&!o.companyId)o.companyId=mm.companyId||''}catch(e){toast('Could not save. Try again.');return}const now=new Date().toISOString();
-  const b=cEdit.base;const doc={...b,...o,attachments:cEdit.att,total:lineTotal(o),updatedAt:now};delete doc.id;if(cEdit.isNew)doc.createdAt=now;
+  const b=cEdit.base;const doc={...b,...o,attachments:cEdit.att,stops:cEdit.stops.filter(s=>s.place.trim()).map(s=>({place:s.place.trim(),note:s.note.trim()})),returnHome:!!cEdit.ret,total:lineTotal(o),updatedAt:now};delete doc.id;if(cEdit.isNew)doc.createdAt=now;
   if(o.status==='Submitted'&&!doc.submittedOn)doc.submittedOn=today();if(o.status==='Paid'&&!doc.paidOn)doc.paidOn=today();if(o.status==='Approved'&&!doc.approvedOn)doc.approvedOn=today();
   $('#c-save').disabled=true;
   try{await db.collection('claims').doc(cEdit.id).set(doc);closeModal();toast('Claim saved \u00b7 '+rm2(doc.total))}catch(e){$('#c-save').disabled=false;toast(e&&e.code==='quota_exceeded'?'Storage is full.':'Could not save the claim. Try again.')}}
