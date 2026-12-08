@@ -149,9 +149,9 @@ fieldset.mods legend{font-size:13px;font-weight:600;color:var(--mute);padding:0 
 .pday{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--soft)}
 .pday-h{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}.pday-h .btn{margin-left:auto}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.plist li{display:grid;grid-template-columns:104px 176px minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px;align-items:center}
+.plist li{display:grid;grid-template-columns:190px minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px;align-items:center}
 .plist input,.plist select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:15px;width:100%;box-sizing:border-box;color:var(--ink)}
-@media (max-width:640px){.plist li{grid-template-columns:96px minmax(0,1fr) auto;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.plist li [data-pp],.plist li [data-pu]{grid-column:1/-1}.plist li [data-px]{grid-column:3;grid-row:1}.plist li [data-py]{grid-column:2;grid-row:1}}
+@media (max-width:640px){.plist li{grid-template-columns:minmax(0,1fr) auto;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.plist li [data-pp],.plist li [data-pu]{grid-column:1/-1}.plist li [data-px]{grid-column:2;grid-row:1}.plist li [data-py]{grid-column:1;grid-row:1}}
 .inrow{display:flex;gap:8px;align-items:center}.inrow input{flex:1}
 #r-photos .what{flex-basis:100%}#r-photos input{flex:1 1 160px}
 .actlist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
@@ -1150,7 +1150,7 @@ function fillFromCrm(){let n=0;
     D.reports.filter(r=>r.nextDate===d&&r.nextContact).forEach(r=>{const t='Next contact: '+r.nextContact;if(has(t)||has(r.nextContact))return;arr.push({time:'',type:'Calls / follow-up',place:[nameOf('companies',r.companyId),r.estate].filter(Boolean).join(' - '),purpose:t});n++})}
   for(const d of planDays(pEdit)){const a=pEdit.days[d];if(a&&a.length>1){const f=a.filter(x=>x.place||x.purpose||x.time);pEdit.days[d]=f.length?f:[a[0]];pEdit.days[d].sort((x,y)=>(x.time||'99')<(y.time||'99')?-1:1)}}
   return n}
-function pRow(d,i,x){return `<li><input type="time" data-pt="${d}|${i}" value="${esc(x.time||'')}" aria-label="Time"><select data-py="${d}|${i}" aria-label="Activity">${PTYPES.map(t=>`<option${t===x.type?' selected':''}>${t}</option>`).join('')}</select><input data-pp="${d}|${i}" list="dl-pplace" placeholder="Company / estate / place" aria-label="Place" value="${esc(x.place||'')}"><input data-pu="${d}|${i}" placeholder="Purpose / objective" aria-label="Purpose" value="${esc(x.purpose||'')}"><button class="btn sm warn" type="button" data-px="${d}|${i}" aria-label="Remove" title="Remove">\x26#10005;</button></li>`}
+function pRow(d,i,x){return `<li><select data-py="${d}|${i}" aria-label="Activity">${PTYPES.map(t=>`<option${t===x.type?' selected':''}>${t}</option>`).join('')}</select><input data-pp="${d}|${i}" list="dl-pplace" placeholder="Company / estate / place" aria-label="Place" value="${esc(x.place||'')}"><input data-pu="${d}|${i}" placeholder="Purpose / objective" aria-label="Purpose" value="${esc(x.purpose||'')}"><button class="btn sm warn" type="button" data-px="${d}|${i}" aria-label="Remove" title="Remove">\x26#10005;</button></li>`}
 function pDays(){return planDays(pEdit).map((d,k)=>{const arr=pEdit.days[d]=pEdit.days[d]&&pEdit.days[d].length?pEdit.days[d]:[{time:'',type:k===0?'Office work':'Estate visit',place:'',purpose:''}];
   return `<div class="pday"><div class="pday-h"><b>${DAYN[k]}</b> <span class="note">${esc(dLong(d))}</span><button class="btn sm" type="button" data-padd="${d}">+ Add</button></div><ol class="plist">${arr.map((x,i)=>pRow(d,i,x)).join('')}</ol></div>`}).join('')}
 function openPlan(w){w=monOf(w);const old=planOf(w);
@@ -1180,12 +1180,12 @@ function openPlan(w){w=monOf(w);const old=planOf(w);
   on('#p-del',async b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again to delete';return}const n={...CS};delete n[PKEY(pEdit.week)];try{await db.doc('meta/settings').set(n);CS=n;closeModal();toast('Plan deleted');render()}catch(err){toast('Could not delete. Try again.')}});
   showModal()}
 function readPlan(){const f=$('#pf').elements;for(const k of ['targets','achievements','support'])pEdit[k]=f[k].value.trim();
-  const keep=new Set(planDays(pEdit));const days={};for(const d of keep)days[d]=(pEdit.days[d]||[]).filter(x=>x.place||x.purpose||x.time).map(x=>({time:x.time||'',type:x.type||'',place:String(x.place||'').trim(),purpose:String(x.purpose||'').trim()}));
+  const keep=new Set(planDays(pEdit));const days={};for(const d of keep)days[d]=(pEdit.days[d]||[]).filter(x=>x.place||x.purpose).map(x=>({type:x.type||'',place:String(x.place||'').trim(),purpose:String(x.purpose||'').trim()}));
   return {...pEdit,days}}
 async function savePlan(close){const p=readPlan();p.updatedAt=new Date().toISOString();const n={...CS,[PKEY(p.week)]:JSON.stringify(p)};
   try{await db.doc('meta/settings').set(n);CS=n;if(close){closeModal();toast('Weekly plan saved');render()}return p}catch(e){toast('Could not save the plan. Try again.');throw e}}
 function planText(p){const L=[`WEEKLY WORK PLAN: ${weekLabel(p)}`,`${CS.claimant||''}, ${CS.department||''}, AIREI Sdn Bhd`,''];
-  planDays(p).forEach((d,k)=>{const a=(p.days[d]||[]).filter(x=>x.place||x.purpose);L.push(`${DAYN[k].toUpperCase()} ${dmy(d)}`);if(!a.length)L.push('  -');a.forEach(x=>L.push(`  ${x.time?x.time+'  ':''}${x.type}${x.place?' | '+x.place:''}${x.purpose?' | '+x.purpose:''}`));L.push('')});
+  planDays(p).forEach((d,k)=>{const a=(p.days[d]||[]).filter(x=>x.place||x.purpose);L.push(`${DAYN[k].toUpperCase()} ${dmy(d)}`);if(!a.length)L.push('  -');a.forEach(x=>L.push(`  ${x.type}${x.place?' | '+x.place:''}${x.purpose?' | '+x.purpose:''}`));L.push('')});
   if(p.targets)L.push('TARGETS FOR THIS WEEK',p.targets,'');if(p.achievements)L.push("LAST WEEK'S ACHIEVEMENTS",p.achievements,'');if(p.support)L.push('SUPPORT NEEDED',p.support,'');return L.join('\n').trim()}
 async function planMail(){let p;try{p=await savePlan(false)}catch(e){return}
   if(!CS.bossEmail){toast('Add your HOD\'s email in Claim > Settings first.',7000)}
@@ -1201,7 +1201,7 @@ async function planPdf(b){let p;try{p=await savePlan(false)}catch(e){return}if(b
     let pg,y;const pages=[];
     const T=(t,x,yy,o={})=>pg.drawText(pdfTxt(t),{x,y:yy,size:o.size||9,font:o.font||F,color:o.color||ink});
     const wrap=(t,w,size=8.5,f=F)=>{const out=[];for(const para of String(t??'').split(/\r?\n/)){let cur='';for(const wd of pdfTxt(para).split(/\s+/)){if(!wd)continue;const nx=cur?cur+' '+wd:wd;if(f.widthOfTextAtSize(nx,size)<=w||!cur)cur=nx;else{out.push(cur);cur=wd}}out.push(cur)}return out};
-    const cols=[['Day / Date',88],['Time',46],['Activity',118],['Company / Estate / Place',196],['Purpose / Objective',0],['Remarks (HOD)',96]];cols[4][1]=CW-cols.reduce((a,c)=>a+c[1],0);
+    const cols=[['Day / Date',92],['Activity',124],['Company / Estate / Place',214],['Purpose / Objective',0],['Remarks (HOD)',104]];cols[3][1]=CW-cols.reduce((a,c)=>a+c[1],0);
     const cx=[];let acc=ML;cols.forEach(c=>{cx.push(acc);acc+=c[1]});
     const thead=()=>{cols.forEach(([l,w],i)=>{pg.drawRectangle({x:cx[i],y:y-18,width:w,height:18,color:pale,borderColor:line,borderWidth:0.6});T(l,cx[i]+5,y-12.5,{size:8.5,font:B})});y-=18};
     const newPage=(first)=>{pg=pdf.addPage([W,H]);pages.push(pg);y=H-34;
@@ -1211,8 +1211,8 @@ async function planPdf(b){let p;try{p=await savePlan(false)}catch(e){return}if(b
         kv('Name :',CS.claimant||'',ML);kv('Week :',weekLabel(p),ML+430);y-=14;kv('Department :',CS.department||'',ML);kv('Submitted to :',CS.bossName||'HOD',ML+430);y-=14;kv('Prepared on :',dLong(today()),ML);y-=16}
       else{T('Weekly work plan: '+weekLabel(p)+' (continued)',ML,y-8,{size:9,font:B,color:blue});y-=20}};
     newPage(true);thead();
-    for(const [k,d] of planDays(p).entries()){const a=(p.days[d]||[]).filter(x=>x.place||x.purpose);const items=a.length?a:[{time:'',type:'',place:'',purpose:'-'}];let firstRow=true;
-      for(const x of items){const cells=[firstRow?[DAYN[k],dmy(d)]:[],[x.time||''],wrap(x.type,cols[2][1]-10),wrap(x.place,cols[3][1]-10),wrap(x.purpose,cols[4][1]-10),[]];
+    for(const [k,d] of planDays(p).entries()){const a=(p.days[d]||[]).filter(x=>x.place||x.purpose);const items=a.length?a:[{type:'',place:'',purpose:'-'}];let firstRow=true;
+      for(const x of items){const cells=[firstRow?[DAYN[k],dmy(d)]:[],wrap(x.type,cols[1][1]-10),wrap(x.place,cols[2][1]-10),wrap(x.purpose,cols[3][1]-10),[]];
         const h=Math.max(16,Math.max(...cells.map(c=>c.length))*11+6);
         if(y-h<BOT){newPage(false);thead();firstRow=true;cells[0]=[DAYN[k],dmy(d)]}
         cols.forEach(([,w],i)=>{pg.drawRectangle(Object.assign({x:cx[i],y:y-h,width:w,height:h,borderColor:line,borderWidth:0.6},i===0?{color:soft}:{}))});
