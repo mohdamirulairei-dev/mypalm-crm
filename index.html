@@ -145,7 +145,7 @@ fieldset.mods legend{font-size:13px;font-weight:600;color:var(--mute);padding:0 
 .vr-h small{font-weight:400;font-size:12.5px;color:var(--mute);flex-basis:100%}
 .aibar{margin-top:6px;display:grid;gap:8px;justify-items:start}
 .aisug{width:100%;box-sizing:border-box;border:1px solid var(--leaf);border-radius:10px;padding:10px 12px;background:var(--soft);display:grid;gap:8px}
-.aisug b{font-size:12.5px;color:var(--leaf)}.aitxt{white-space:pre-wrap;font-weight:400;font-size:14.5px;line-height:1.45;color:var(--ink)}
+.aisug[hidden]{display:none}.aisug b{font-size:12.5px;color:var(--leaf)}.aitxt{white-space:pre-wrap;font-weight:400;font-size:14.5px;line-height:1.45;color:var(--ink)}
 .todaycard .list li.did .what{text-decoration:line-through;color:var(--mute)}.todaycard h3.sub{font-size:14px;margin:12px 0 4px;color:var(--mute)}
 .pday{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--soft)}
 .pday-h{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}.pday-h .btn{margin-left:auto}
@@ -512,7 +512,7 @@ async function put(k,id,data){
 async function saveForm(){
   const {k,id}=editing;const fm=$('#frm');if(!fm.reportValidity())return;
   const data={};
-  try{for(const [f,,t='text'] of C[k].fields){const el=fm.elements[f];if(!el)continue;data[f]=t==='checkbox'?el.checked:t==='number'?(el.value===''?null:Number(el.value)):t.startsWith('ref:')?await resolveRef(t.slice(4),el.value,{companyId:data.companyId}):el.value.trim()}}catch(e){toast('Could not save. Try again.');return}
+  try{for(const [f,,t='text'] of C[k].fields){const el=fm.elements[f];if(!el)continue;data[f]=t==='checkbox'?el.checked:t==='number'?(el.value===''?null:Number(el.value)):t.startsWith('ref:')?await resolveRef(t.slice(4),(f==='companyId'&&k==='deals'&&!el.value.trim())?String(fm.elements.title&&fm.elements.title.value||'').replace(/^MyPalm\s*[\u00b7-]\s*/i,''):el.value,{companyId:data.companyId}):el.value.trim()}}catch(e){toast('Could not save. Try again.');return}
   $('#save').disabled=true;
   try{await put(k,id,data);closeModal();toast(C[k].one+' saved')}catch(e){$('#save').disabled=false}
 }
