@@ -1194,40 +1194,43 @@ async function planMail(){let p;try{p=await savePlan(false)}catch(e){return}
   window.open(L.outlook,'_blank');p.status='Sent';p.sentOn=today();const n={...CS,[PKEY(p.week)]:JSON.stringify(p)};try{await db.doc('meta/settings').set(n);CS=n;pEdit.status='Sent';pEdit.sentOn=p.sentOn}catch(e){}
   toast('Outlook opened with your plan. Check it and press Send. Tip: attach the PDF too.',9000)}
 async function planPdf(b){let p;try{p=await savePlan(false)}catch(e){return}if(b)b.disabled=true;toast('Building the PDF\u2026',3000);
-  try{await loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');const {PDFDocument,StandardFonts,rgb}=PDFLib;const pdf=await PDFDocument.create();
-    const F=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold);
-    let logo=null;try{const x=await fetch(window.AIREI_PNG);if(x.ok)logo=await pdf.embedPng(new Uint8Array(await x.arrayBuffer()))}catch(e){}
-    const W=842,H=595,ML=36,CW=W-72,BOT=42;const ink=rgb(0.1,0.1,0.1),blue=rgb(0.13,0.46,0.74),grey=rgb(0.4,0.4,0.4),line=rgb(0.55,0.55,0.55),pale=rgb(0.88,0.93,0.98),soft=rgb(0.96,0.97,0.98);
-    let pg,y;const pages=[];
-    const T=(t,x,yy,o={})=>pg.drawText(pdfTxt(t),{x,y:yy,size:o.size||9,font:o.font||F,color:o.color||ink});
-    const wrap=(t,w,size=8.5,f=F)=>{const out=[];for(const para of String(t??'').split(/\r?\n/)){let cur='';for(const wd of pdfTxt(para).split(/\s+/)){if(!wd)continue;const nx=cur?cur+' '+wd:wd;if(f.widthOfTextAtSize(nx,size)<=w||!cur)cur=nx;else{out.push(cur);cur=wd}}out.push(cur)}return out};
+  try{await loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');const {PDFDocument,StandardFonts,rgb}=PDFLib;
+    let logoBytes=null;try{const x=await fetch(window.AIREI_PNG);if(x.ok)logoBytes=new Uint8Array(await x.arrayBuffer())}catch(e){}
+    // build at full size; if it spills onto a 2nd page, rebuild a little smaller (down to 65%) so it fits on one page
+    const make=async K=>{const pdf=await PDFDocument.create();const F=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold);
+    const logo=logoBytes?await pdf.embedPng(logoBytes):null;
+    const W=842,H=595,ML=36,CW=W-72,BOT=34;const ink=rgb(0.1,0.1,0.1),blue=rgb(0.13,0.46,0.74),grey=rgb(0.4,0.4,0.4),line=rgb(0.55,0.55,0.55),pale=rgb(0.88,0.93,0.98),soft=rgb(0.96,0.97,0.98);
+    const fs=8.5*K,lh=11*K;let pg,y;const pages=[];
+    const T=(t,x,yy,o={})=>pg.drawText(pdfTxt(t),{x,y:yy,size:o.size||9*K,font:o.font||F,color:o.color||ink});
+    const wrap=(t,w,size=fs,f=F)=>{const out=[];for(const para of String(t??'').split(/\r?\n/)){let cur='';for(const wd of pdfTxt(para).split(/\s+/)){if(!wd)continue;const nx=cur?cur+' '+wd:wd;if(f.widthOfTextAtSize(nx,size)<=w||!cur)cur=nx;else{out.push(cur);cur=wd}}out.push(cur)}return out};
     const cols=[['Day / Date',92],['Activity',124],['Company / Estate / Place',214],['Purpose / Objective',0],['Remarks (HOD)',104]];cols[3][1]=CW-cols.reduce((a,c)=>a+c[1],0);
     const cx=[];let acc=ML;cols.forEach(c=>{cx.push(acc);acc+=c[1]});
-    const thead=()=>{cols.forEach(([l,w],i)=>{pg.drawRectangle({x:cx[i],y:y-18,width:w,height:18,color:pale,borderColor:line,borderWidth:0.6});T(l,cx[i]+5,y-12.5,{size:8.5,font:B})});y-=18};
-    const newPage=(first)=>{pg=pdf.addPage([W,H]);pages.push(pg);y=H-34;
-      if(first){if(logo){const lw=150,lh=lw*logo.height/logo.width;pg.drawImage(logo,{x:ML,y:y-lh,width:lw,height:lh})}
-        const t1='WEEKLY WORK PLAN';T(t1,W-ML-B.widthOfTextAtSize(t1,18),y-16,{size:18,font:B,color:blue});T('AIREI SDN BHD',W-ML-B.widthOfTextAtSize('AIREI SDN BHD',9.5),y-30,{size:9.5,font:B});
-        y-=56;const kv=(l,v,x)=>{T(l,x,y,{size:9,font:B});T(v,x+78,y,{size:9})};
-        kv('Name :',CS.claimant||'',ML);kv('Week :',weekLabel(p),ML+430);y-=14;kv('Department :',CS.department||'',ML);kv('Submitted to :',CS.bossName||'HOD',ML+430);y-=14;kv('Prepared on :',dLong(today()),ML);y-=16}
-      else{T('Weekly work plan: '+weekLabel(p)+' (continued)',ML,y-8,{size:9,font:B,color:blue});y-=20}};
+    const hh=17*K;const thead=()=>{cols.forEach(([l,w],i)=>{pg.drawRectangle({x:cx[i],y:y-hh,width:w,height:hh,color:pale,borderColor:line,borderWidth:0.6});T(l,cx[i]+5,y-hh+5*K,{size:fs,font:B})});y-=hh};
+    const newPage=(first)=>{pg=pdf.addPage([W,H]);pages.push(pg);y=H-30;
+      if(first){if(logo){const lw=150*K,lh2=lw*logo.height/logo.width;pg.drawImage(logo,{x:ML,y:y-lh2,width:lw,height:lh2})}
+        const t1='WEEKLY WORK PLAN';T(t1,W-ML-B.widthOfTextAtSize(t1,18*K),y-16*K,{size:18*K,font:B,color:blue});T('AIREI SDN BHD',W-ML-B.widthOfTextAtSize('AIREI SDN BHD',9.5*K),y-29*K,{size:9.5*K,font:B});
+        y-=50*K;const kv=(l,v,x)=>{T(l,x,y,{font:B});T(v,x+78,y)};
+        kv('Name :',CS.claimant||'',ML);kv('Week :',weekLabel(p),ML+430);y-=13*K;kv('Department :',CS.department||'',ML);kv('Submitted to :',CS.bossName||'HOD',ML+430);y-=13*K;kv('Prepared on :',dLong(today()),ML);y-=12*K}
+      else{T('Weekly work plan: '+weekLabel(p)+' (continued)',ML,y-8,{font:B,color:blue});y-=20}};
     newPage(true);thead();
     for(const [k,d] of planDays(p).entries()){const a=(p.days[d]||[]).filter(x=>x.place||x.purpose);const items=a.length?a:[{type:'',place:'',purpose:'-'}];let firstRow=true;
       for(const x of items){const cells=[firstRow?[DAYN[k],dmy(d)]:[],wrap(x.type,cols[1][1]-10),wrap(x.place,cols[2][1]-10),wrap(x.purpose,cols[3][1]-10),[]];
-        const h=Math.max(16,Math.max(...cells.map(c=>c.length))*11+6);
+        const h=Math.max(15*K,Math.max(...cells.map(c=>c.length))*lh+5*K);
         if(y-h<BOT){newPage(false);thead();firstRow=true;cells[0]=[DAYN[k],dmy(d)]}
         cols.forEach(([,w],i)=>{pg.drawRectangle(Object.assign({x:cx[i],y:y-h,width:w,height:h,borderColor:line,borderWidth:0.6},i===0?{color:soft}:{}))});
-        cells.forEach((c,i)=>c.forEach((s,j)=>T(s,cx[i]+5,y-11.5-j*11,{size:8.5,font:i===0&&j===0?B:F})));
+        cells.forEach((c,i)=>c.forEach((s,j)=>T(s,cx[i]+5,y-lh+1-j*lh,{size:fs,font:i===0&&j===0?B:F})));
         y-=h;firstRow=false}}
-    y-=14;
-    const sec=(title,text)=>{if(!text)return;const a=wrap(text,CW-14,8.8);let i=0;while(i<a.length){if(y-40<BOT){newPage(false)}
-        T(title+(i?' (continued)':''),ML,y-10,{size:10,font:B,color:blue});y-=16;const room=Math.max(1,Math.floor((y-BOT-8)/11.5));const take=a.slice(i,i+room);const h=take.length*11.5+10;
-        pg.drawRectangle({x:ML,y:y-h,width:CW,height:h,borderColor:line,borderWidth:0.6});take.forEach((s,j)=>T(s,ML+7,y-12-j*11.5,{size:8.8}));y-=h+12;i+=take.length}};
+    y-=10*K;
+    const sec=(title,text)=>{if(!text)return;const a=wrap(text,CW-14,fs);let i=0;while(i<a.length){if(y-36*K<BOT){newPage(false)}
+        T(title+(i?' (continued)':''),ML,y-9*K,{size:9.5*K,font:B,color:blue});y-=14*K;const room=Math.max(1,Math.floor((y-BOT-8)/lh));const take=a.slice(i,i+room);const h=take.length*lh+8*K;
+        pg.drawRectangle({x:ML,y:y-h,width:CW,height:h,borderColor:line,borderWidth:0.6});take.forEach((s,j)=>T(s,ML+7,y-lh-j*lh+1,{size:fs}));y-=h+9*K;i+=take.length}};
     sec('Targets for this week',p.targets);sec("Last week's achievements",p.achievements);sec('Support needed from HOD',p.support);
-    if(y-50<BOT)newPage(false);y-=30;const sw=(CW-40)/3;
-    [['Prepared by',CS.claimant||''],['Reviewed by (HOD)',CS.bossName||''],['Date','']].forEach(([l,v],i)=>{const x=ML+i*(sw+20);pg.drawLine({start:{x,y},end:{x:x+sw,y},thickness:0.7,color:ink});T(l+(v?' : '+v:''),x,y-11,{size:8,color:grey})});
-    pages.forEach((q,i)=>q.drawText(pdfTxt(`Weekly work plan | ${CS.claimant||''} | Page ${i+1} of ${pages.length}`),{x:ML,y:22,size:7.5,font:F,color:grey}));
-    pdf.setTitle('Weekly Plan '+weekLabel(p));
-    await saveFile(`Weekly Plan - ${shortName()} - ${dmy(p.week).replace(/\//g,'-')}.pdf`,new Blob([await pdf.save()],{type:'application/pdf'}))}
+    if(y-(24*K+12)<BOT)newPage(false);y-=24*K;const sw=(CW-40)/3;
+    [['Prepared by',CS.claimant||''],['Reviewed by (HOD)',CS.bossName||''],['Date','']].forEach(([l,v],i)=>{const x=ML+i*(sw+20);pg.drawLine({start:{x,y},end:{x:x+sw,y},thickness:0.7,color:ink});T(l+(v?' : '+v:''),x,y-10,{size:8,color:grey})});
+    pages.forEach((q,i)=>q.drawText(pdfTxt(`Weekly work plan | ${CS.claimant||''} | Page ${i+1} of ${pages.length}`),{x:ML,y:18,size:7,font:F,color:grey}));
+    pdf.setTitle('Weekly Plan '+weekLabel(p));return {pdf,n:pages.length}};
+    let r=await make(1);for(let K=0.92;r.n>1&&K>=0.64;K-=0.07)r=await make(K);
+    await saveFile(`Weekly Plan - ${shortName()} - ${dmy(p.week).replace(/\//g,'-')}.pdf`,new Blob([await r.pdf.save()],{type:'application/pdf'}))}
   catch(e){toast('Could not build the PDF: '+esc(e.message||e),8000)}finally{if(b)b.disabled=false}}
 
 // ----- Claims dashboard -----
