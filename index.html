@@ -146,6 +146,7 @@ fieldset.mods legend{font-size:13px;font-weight:600;color:var(--mute);padding:0 
 .aibar{margin-top:6px;display:grid;gap:8px;justify-items:start}
 .aisug{width:100%;box-sizing:border-box;border:1px solid var(--leaf);border-radius:10px;padding:10px 12px;background:var(--soft);display:grid;gap:8px}
 .aisug b{font-size:12.5px;color:var(--leaf)}.aitxt{white-space:pre-wrap;font-weight:400;font-size:14.5px;line-height:1.45;color:var(--ink)}
+.todaycard .list li.did .what{text-decoration:line-through;color:var(--mute)}.todaycard h3.sub{font-size:14px;margin:12px 0 4px;color:var(--mute)}
 .pday{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--soft)}
 .pday-h{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}.pday-h .btn{margin-left:auto}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -368,6 +369,7 @@ function render(){
   else if(cur==='weekly')m.innerHTML=planView();
   else m.innerHTML=listView(cur);
   if(keep!==null){const q=$('#q');if(q){q.focus();q.setSelectionRange(keep,keep)}}
+  if(booted)maybeBrief();
 }
 
 function dash(){
@@ -398,6 +400,7 @@ function dash(){
    <div class="fig ${late?'alert':''}"><div class="fig-n">${due.length}</div><small>follow-ups due${late?` \u00b7 ${late} overdue`:''}</small></div>
    <div class="fig"><div class="fig-n" style="font-size:clamp(20px,2.4vw,26px)">${esc(rm(pv))}</div><small>open pipeline, ${openDeals.length} deals</small></div>
   </div>
+  ${todayCard()}
   <div class="grid2">
    <div class="stack3">
     <div class="card"><h2>Pipeline by stage <span>deals \u00b7 value</span></h2>${STAGES.map(s=>{const ds=D.deals.filter(d=>d.stage===s);const n=ds.length;return `<div class="stage ${s==='Won'?'won':''}"><span>${s}</span><div class="bar"><i style="width:${n/max*100}%"></i></div><span class="v">${n} \u00b7 ${esc(rm(ds.reduce((a,d)=>a+Number(d.value||0),0)))}</span></div>`}).join('')}</div>
@@ -1127,12 +1130,32 @@ const dLong=s=>new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',mo
 const dShort=s=>new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 const weekLabel=p=>dShort(p.week)+' to '+dLong(addDays(p.week,p.sat?5:4));
 const planDays=p=>[0,1,2,3,4,5].slice(0,p.sat?6:5).map(i=>addDays(p.week,i));
+
+function todayInfo(){const t=today(),p=planOf(monOf(t));const items=(p&&(p.days||{})[t])||[];
+  const meets=D.meetings.filter(m=>m.date===t&&m.status!=='Cancelled').sort((a,b)=>(a.time||'')<(b.time||'')?-1:1);
+  const due=D.tasks.filter(x=>!x.done&&x.due&&x.due<=t);return {t,p,items,meets,due}}
+function todayCard(){const {t,p,items,meets,due}=todayInfo();const dn=new Date().getDay();
+  const left=items.filter(x=>!x.done).length;
+  const planHtml=!p?`<p class="empty">No weekly plan for this week yet. <a href="#" data-plan="${monOf(t)}">Plan this week</a></p>`
+    :items.length?`<ul class="list today">${items.map((x,i)=>`<li class="${x.done?'did':''}"><span class="when">${esc(x.type||'Plan')}</span><span class="what">${esc(x.place||'')}<small>${esc(x.purpose||'')}</small></span><button class="btn ${x.done?'':'pri'}" type="button" data-pdone="${i}">${x.done?'Undo':'Done'}</button></li>`).join('')}</ul>`
+    :`<p class="empty">${dn===0||dn===6?'Weekend. Nothing planned today.':'Nothing planned for today in your weekly plan.'} <a href="#" data-plan="${monOf(t)}">Open plan</a></p>`;
+  return `<div class="card todaycard"><h2>Today's plan <span>${items.length?`${left} of ${items.length} left \u00b7 `:''}<a href="#" data-plan="${monOf(t)}">weekly plan</a></span></h2>${planHtml}
+  ${meets.length?`<h3 class="sub">Meetings today</h3><ul class="list">${meets.map(x=>`<li data-open="meetings:${esc(x.id)}" style="cursor:pointer"><span class="when">${esc(x.time||'Today')}</span><span class="what">${esc(x.title)}<small>${esc([nameOf('companies',x.companyId),x.place].filter(Boolean).join(' \u00b7 '))}</small></span></li>`).join('')}</ul>`:''}
+  ${due.length?`<p class="note">Also ${due.length} follow-up${due.length>1?'s':''} due. <a href="#tasks">See tasks</a></p>`:''}</div>`}
+async function togglePlanDone(i){const t=today(),w=monOf(t),p=planOf(w);if(!p||!p.days||!p.days[t]||!p.days[t][i])return;const x=p.days[t][i];x.done=!x.done;
+  const n={...CS,[PKEY(w)]:JSON.stringify(p)};try{await db.doc('meta/settings').set(n);CS=n;render();if(x.done)toast('Nice, marked as done')}catch(e){toast('Could not save. Try again.')}}
+let briefShown=false;
+function maybeBrief(){if(briefShown||!db||!D.meetings)return;const t=today();let last='';try{last=localStorage.getItem('crm-brief')||''}catch(e){}
+  if(last===t){briefShown=true;return}const {items,meets,due}=todayInfo();const n=items.filter(x=>!x.done).length;if(!n&&!meets.length&&!due.length)return;briefShown=true;
+  try{localStorage.setItem('crm-brief',t)}catch(e){}
+  const bits=[n?`${n} planned activit${n>1?'ies':'y'}`:'',meets.length?`${meets.length} meeting${meets.length>1?'s':''}`:'',due.length?`${due.length} follow-up${due.length>1?'s':''}`:''].filter(Boolean);
+  setTimeout(()=>toast(`<b>Today:</b> ${bits.join(', ')}. <a href="#dashboard">See today's plan</a>`,12000),900)}
 function planView(){const ps=allPlans();const tw=monOf(),nw=addDays(tw,7);
   const row=p=>{const n=planDays(p).reduce((a,d)=>a+((p.days||{})[d]||[]).filter(x=>x.place||x.purpose).length,0);
     return `<li data-plan="${esc(p.week)}" style="cursor:pointer"><span class="when">${esc(dShort(p.week))}</span><span class="what"><b>Week of ${esc(weekLabel(p))}</b><small>${n} planned activit${n===1?'y':'ies'}${p.week===tw?' \u00b7 this week':p.week===nw?' \u00b7 next week':''}</small></span><span class="pill ${p.status==='Sent'?'won':''}">${esc(p.status==='Sent'?'Sent '+(p.sentOn?dmy(p.sentOn):''):'Draft')}</span></li>`};
   return `<div class="head"><div><h1>Weekly plan</h1><p>Plan your week, then download the PDF or email it to ${esc(CS.bossName||'your HOD')}.</p></div>
-  <div class="sp"><button class="btn" type="button" data-plan="${tw}">${planOf(tw)?'Open':'Plan'} this week</button><button class="btn pri" type="button" data-plan="${nw}">${planOf(nw)?'Open':'Plan'} next week</button></div></div>
-  <div class="card">${ps.length?`<ul class="list">${ps.map(row).join('')}</ul>`:'<p class="empty">No weekly plans yet. Tap \u201cPlan next week\u201d to start. The app fills in your meetings and follow-ups for you.</p>'}</div>`}
+  <div class="sp"><button class="btn" type="button" id="p-blank">Blank form</button><button class="btn" type="button" data-plan="${tw}">${planOf(tw)?'Open':'Plan'} this week</button><button class="btn pri" type="button" data-plan="${nw}">${planOf(nw)?'Open':'Plan'} next week</button></div></div>
+  ${todayCard()}<div class="card">${ps.length?`<ul class="list">${ps.map(row).join('')}</ul>`:'<p class="empty">No weekly plans yet. Tap \u201cPlan next week\u201d to start. The app fills in your meetings and follow-ups for you.</p>'}</div>`}
 let pEdit=null;
 function lastWeekSummary(w){const a=addDays(w,-7),b=addDays(w,-1);const inW=s=>{s=String(s||'').slice(0,10);return s>=a&&s<=b};
   const calls=D.activities.filter(x=>inW(x.date)&&x.type==='Call').length,acts=D.activities.filter(x=>inW(x.date)).length;
@@ -1180,7 +1203,7 @@ function openPlan(w){w=monOf(w);const old=planOf(w);
   on('#p-del',async b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again to delete';return}const n={...CS};delete n[PKEY(pEdit.week)];try{await db.doc('meta/settings').set(n);CS=n;closeModal();toast('Plan deleted');render()}catch(err){toast('Could not delete. Try again.')}});
   showModal()}
 function readPlan(){const f=$('#pf').elements;for(const k of ['targets','achievements','support'])pEdit[k]=f[k].value.trim();
-  const keep=new Set(planDays(pEdit));const days={};for(const d of keep)days[d]=(pEdit.days[d]||[]).filter(x=>x.place||x.purpose).map(x=>({type:x.type||'',place:String(x.place||'').trim(),purpose:String(x.purpose||'').trim()}));
+  const keep=new Set(planDays(pEdit));const days={};for(const d of keep)days[d]=(pEdit.days[d]||[]).filter(x=>x.place||x.purpose).map(x=>({done:!!x.done,type:x.type||'',place:String(x.place||'').trim(),purpose:String(x.purpose||'').trim()}));
   return {...pEdit,days}}
 async function savePlan(close){const p=readPlan();p.updatedAt=new Date().toISOString();const n={...CS,[PKEY(p.week)]:JSON.stringify(p)};
   try{await db.doc('meta/settings').set(n);CS=n;if(close){closeModal();toast('Weekly plan saved');render()}return p}catch(e){toast('Could not save the plan. Try again.');throw e}}
@@ -1193,6 +1216,34 @@ async function planMail(){let p;try{p=await savePlan(false)}catch(e){return}
   const L=window.mailLinks?window.mailLinks(CS.bossEmail||'',sub,body):{outlook:'https://outlook.office.com/mail/deeplink/compose?to='+encodeURIComponent(CS.bossEmail||'')+'&subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body)};
   window.open(L.outlook,'_blank');p.status='Sent';p.sentOn=today();const n={...CS,[PKEY(p.week)]:JSON.stringify(p)};try{await db.doc('meta/settings').set(n);CS=n;pEdit.status='Sent';pEdit.sentOn=p.sentOn}catch(e){}
   toast('Outlook opened with your plan. Check it and press Send. Tip: attach the PDF too.',9000)}
+async function blankPlanPdf(b){if(b)b.disabled=true;toast('Building the blank form\u2026',3000);
+  try{await loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');const {PDFDocument,StandardFonts,rgb}=PDFLib;const pdf=await PDFDocument.create();
+    const F=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold);
+    let logo=null;try{const x=await fetch(window.AIREI_PNG);if(x.ok)logo=await pdf.embedPng(new Uint8Array(await x.arrayBuffer()))}catch(e){}
+    const W=842,H=595,ML=36,CW=W-72;const ink=rgb(0.1,0.1,0.1),blue=rgb(0.13,0.46,0.74),grey=rgb(0.4,0.4,0.4),line=rgb(0.55,0.55,0.55),pale=rgb(0.88,0.93,0.98),soft=rgb(0.96,0.97,0.98);
+    const pg=pdf.addPage([W,H]);let y=H-30;
+    const T=(t,x,yy,o={})=>pg.drawText(t,{x,y:yy,size:o.size||9,font:o.font||F,color:o.color||ink});
+    const ul=(x,yy,w)=>pg.drawLine({start:{x,y:yy-2},end:{x:x+w,y:yy-2},thickness:0.5,color:line});
+    if(logo){const lw=150,lh=lw*logo.height/logo.width;pg.drawImage(logo,{x:ML,y:y-lh,width:lw,height:lh})}
+    const t1='WEEKLY WORK PLAN';T(t1,W-ML-B.widthOfTextAtSize(t1,18),y-16,{size:18,font:B,color:blue});T('AIREI SDN BHD',W-ML-B.widthOfTextAtSize('AIREI SDN BHD',9.5),y-29,{size:9.5,font:B});
+    y-=52;const kv=(l,x,w)=>{T(l,x,y,{font:B});ul(x+78,y,w)};
+    kv('Name :',ML,300);kv('Week :',ML+430,230);y-=16;kv('Department :',ML,300);kv('Submitted to :',ML+430,230);y-=16;kv('Prepared on :',ML,300);y-=12;
+    const cols=[['Day / Date',92],['Activity',124],['Company / Estate / Place',214],['Purpose / Objective',0],['Remarks (HOD)',104]];cols[3][1]=CW-cols.reduce((a,c)=>a+c[1],0);
+    const cx=[];let acc=ML;cols.forEach(c=>{cx.push(acc);acc+=c[1]});
+    cols.forEach(([l,w],i)=>{pg.drawRectangle({x:cx[i],y:y-17,width:w,height:17,color:pale,borderColor:line,borderWidth:0.6});T(l,cx[i]+5,y-12,{size:8.5,font:B})});y-=17;
+    const per=3,rh=15.5;
+    for(const d of DAYN.slice(0,5)){const h=per*rh;
+      pg.drawRectangle({x:cx[0],y:y-h,width:cols[0][1],height:h,color:soft,borderColor:line,borderWidth:0.6});T(d,cx[0]+5,y-11,{size:8.5,font:B});T('Date:',cx[0]+5,y-23,{size:8,color:grey});
+      for(let r=0;r<per;r++)for(let i=1;i<cols.length;i++)pg.drawRectangle({x:cx[i],y:y-(r+1)*rh,width:cols[i][1],height:rh,borderColor:line,borderWidth:0.6});
+      y-=h}
+    y-=8;
+    const box=(title,h)=>{T(title,ML,y-9,{size:9.5,font:B,color:blue});y-=13;pg.drawRectangle({x:ML,y:y-h,width:CW,height:h,borderColor:line,borderWidth:0.6});y-=h+7};
+    box('Targets for this week',30);box("Last week's achievements",38);box('Support needed from HOD',24);
+    y-=16;const sw=(CW-40)/3;['Prepared by','Reviewed by (HOD)','Date'].forEach((l,i)=>{const x=ML+i*(sw+20);pg.drawLine({start:{x,y},end:{x:x+sw,y},thickness:0.7,color:ink});T(l,x,y-10,{size:8,color:grey})});
+    pg.drawText('Weekly work plan | AIREI Sdn Bhd',{x:ML,y:16,size:7,font:F,color:grey});
+    pdf.setTitle('Weekly Work Plan (blank form)');
+    await saveFile('Weekly Work Plan - Blank Form.pdf',new Blob([await pdf.save()],{type:'application/pdf'}))}
+  catch(e){toast('Could not build the form: '+esc(e.message||e),8000)}finally{if(b)b.disabled=false}}
 async function planPdf(b){let p;try{p=await savePlan(false)}catch(e){return}if(b)b.disabled=true;toast('Building the PDF\u2026',3000);
   try{await loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');const {PDFDocument,StandardFonts,rgb}=PDFLib;
     let logoBytes=null;try{const x=await fetch(window.AIREI_PNG);if(x.ok)logoBytes=new Uint8Array(await x.arrayBuffer())}catch(e){}
@@ -1550,7 +1601,7 @@ async function saveMeeting(){const f=$('#mf');if(!f.reportValidity())return;
 
 document.addEventListener('click',async e=>{
   if(!e.target.closest('#topmenu,#b-more')){const tp=document.querySelector('.top');if(tp)tp.classList.remove('open')}
-  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-plan],[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-xlsx,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-pdf,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
+  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-plan],[data-pdone],#p-blank,[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-xlsx,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-pdf,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
   if(!t||e.target.closest('select,input[type=checkbox]'))return;
   if(t.dataset.mtype&&mEdit){mEdit.type=t.dataset.mtype;document.querySelectorAll('#m-types button').forEach(b=>b.classList.toggle('on',b.dataset.mtype===mEdit.type));mEdit.autoTitle&&mEdit.autoTitle();return}
   if(t.dataset.venue&&mEdit){mEdit.venue=t.dataset.venue;document.querySelectorAll('#m-venue button').forEach(b=>b.classList.toggle('on',b.dataset.venue===mEdit.venue));$('#m-placelbl').textContent=(VENUES.find(x=>x[0]===mEdit.venue)||VENUES[3])[1];return}
@@ -1569,7 +1620,9 @@ document.addEventListener('click',async e=>{
   if(t.dataset.cmark)return markMonth(t.dataset.cmark);
   if(t.dataset.arem!==undefined&&cEdit){cEdit.att.splice(Number(t.dataset.arem),1);$('#c-att').innerHTML=attRows();return}
   if(t.dataset.report){const r=D.reports.find(x=>x.meetingId===t.dataset.report);return r?openReport(r.id):openReport(null,{meetingId:t.dataset.report})}
-  if(t.dataset.plan)return openPlan(t.dataset.plan);
+  if(t.dataset.plan){e.preventDefault();return openPlan(t.dataset.plan)}
+  if(t.dataset.pdone!==undefined)return togglePlanDone(+t.dataset.pdone);
+  if(t.id==='p-blank')return blankPlanPdf(t);
   if(t.dataset.claimfor)return openClaim(null,{meetingId:t.dataset.claimfor});
   if(t.id==='r-save')return saveReport();
   if(t.id==='r-mail')return reportMail();
