@@ -142,6 +142,9 @@ fieldset.mods legend{font-size:13px;font-weight:600;color:var(--mute);padding:0 
 .list.att li{align-items:center;flex-wrap:wrap}
 .vr-h{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:16px;color:var(--leaf);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .vr-h small{font-weight:400;font-size:12.5px;color:var(--mute);flex-basis:100%}
+.aibar{margin-top:6px;display:grid;gap:8px;justify-items:start}
+.aisug{width:100%;box-sizing:border-box;border:1px solid var(--leaf);border-radius:10px;padding:10px 12px;background:var(--soft);display:grid;gap:8px}
+.aisug b{font-size:12.5px;color:var(--leaf)}.aitxt{white-space:pre-wrap;font-weight:400;font-size:14.5px;line-height:1.45;color:var(--ink)}
 .inrow{display:flex;gap:8px;align-items:center}.inrow input{flex:1}
 #r-photos .what{flex-basis:100%}#r-photos input{flex:1 1 160px}
 .actlist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
@@ -463,7 +466,22 @@ function openForm(k,id,pre={}){
   <div class="acts">${id?`<button class="btn warn l" id="del" type="button">Delete</button>`:''}${k==='companies'&&id?`<button class="btn" data-card="${esc(id)}" type="button">Company page</button>`:''}${k==='meetings'&&id?`<button class="btn" data-report="${esc(id)}" type="button">${D.reports.some(x=>x.meetingId===id)?'Open visit report':'Write visit report'}</button><button class="btn" data-claimfor="${esc(id)}" type="button">Add claim</button>`:''}${k==='contacts'&&id?`<button class="btn" data-wa="${esc(id)}" type="button">WhatsApp</button><button class="btn" data-mail="${esc(id)}" type="button">Draft email</button>`:''}<button class="btn" id="cancel" type="button">Cancel</button><button class="btn pri" id="save" type="button">Save</button></div>`;
   showModal();
 }
-function showModal(){$('#modal').hidden=false;setTimeout(()=>{const i=$('#sheet input:not([type=checkbox]),#sheet select');i&&i.focus()},30)}
+const AI_SKIP=/attendees|address|location|destination/i;
+const aiCall=(t,f)=>window.GS?window.GS('aiFix',t,f):Promise.reject(new Error('Fix my English works in your own CRM website (GitHub link).'));
+function aiDecorate(){document.querySelectorAll('#sheet textarea').forEach(ta=>{if(AI_SKIP.test(ta.name||'')||ta.dataset.aiOn)return;ta.dataset.aiOn=1;
+  const bar=document.createElement('div');bar.className='aibar';bar.innerHTML='<button class="btn sm ai" type="button">\x26#10024; Fix my English</button><div class="aisug" hidden></div>';
+  ta.insertAdjacentElement('afterend',bar);const btn=bar.querySelector('.ai'),sug=bar.querySelector('.aisug');
+  btn.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();const txt=ta.value.trim();if(!txt){toast('Write something first, then tap Fix my English.');return}
+    const lab=ta.closest('label');const field=(lab&&lab.childNodes[0].nodeType===3?lab.childNodes[0].textContent.trim():'')||ta.getAttribute('aria-label')||ta.name;
+    btn.disabled=true;btn.textContent='Fixing\u2026';
+    try{const out=await aiCall(txt,field);
+      sug.innerHTML='<b>Suggested</b><div class="aitxt"></div><div class="rowacts"><button class="btn sm pri" type="button" data-aiuse>Use this</button><button class="btn sm" type="button" data-aikeep>Keep mine</button></div>';
+      sug.querySelector('.aitxt').textContent=out;sug.hidden=false;
+      sug.querySelector('[data-aiuse]').onclick=ev=>{ev.preventDefault();ev.stopPropagation();ta.value=out;ta.dispatchEvent(new Event('input',{bubbles:true}));sug.hidden=true;toast('Updated')};
+      sug.querySelector('[data-aikeep]').onclick=ev=>{ev.preventDefault();ev.stopPropagation();sug.hidden=true}}
+    catch(err){toast('Could not fix the text: '+esc(err.message||err),9000)}
+    finally{btn.disabled=false;btn.innerHTML='\x26#10024; Fix my English'}})})}
+function showModal(){aiDecorate();$('#modal').hidden=false;setTimeout(()=>{const i=$('#sheet input:not([type=checkbox]),#sheet select');i&&i.focus()},30)}
 function closeModal(){$('#modal').hidden=true;editing=null}
 
 async function put(k,id,data){
