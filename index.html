@@ -103,7 +103,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sheet h2{font-size:22px;margin-bottom:14px}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
 .form label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
-.form label.wide{grid-column:1/-1}
+.form label.wide,.form .wide{grid-column:1/-1}
 .form input,.form select,.form textarea{min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:8px 10px;font-size:16px;font-weight:400;color:var(--ink)}
 .form textarea{min-height:76px;resize:vertical}
 .form .chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px}
@@ -140,6 +140,14 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 fieldset.mods{border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 12px;padding:10px 12px}
 fieldset.mods legend{font-size:13px;font-weight:600;color:var(--mute);padding:0 4px}
 .list.att li{align-items:center;flex-wrap:wrap}
+.vr-h{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:16px;color:var(--leaf);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.vr-h small{font-weight:400;font-size:12.5px;color:var(--mute);flex-basis:100%}
+.inrow{display:flex;gap:8px;align-items:center}.inrow input{flex:1}
+#r-photos .what{flex-basis:100%}#r-photos input{flex:1 1 160px}
+.actlist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.actlist li{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) 150px 120px auto;gap:8px;align-items:center}
+.actlist input,.actlist select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:15px;width:100%;box-sizing:border-box;color:var(--ink)}
+@media (max-width:640px){.actlist li{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;padding:10px;border:1px solid var(--line);border-radius:10px}.actlist li [data-aact]{grid-column:1/-1}.actlist li [data-aown]{grid-column:1/-1}.actlist li [data-adue]{grid-column:1}.actlist li [data-ast]{grid-column:2}}
 .form .stops{grid-column:1/-1}
 .stops{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft)}
 .stops-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:8px}
@@ -299,12 +307,12 @@ const C={
  activities:{one:'Activity',fields:[['type','Type','select',['Call','Email','WhatsApp','Meeting','Presentation','Demo']],['date','Date & time','datetime-local'],['companyId','Company','ref:companies'],['contactId','Contact','ref:contacts'],['outcome','Outcome','select',OUTCOMES],['notes','Notes / pain points','textarea']],cols:['date','type','companyId','contactId','outcome','notes']},
  tasks:{one:'Task',fields:[['title','Task','text',1],['due','Due date','date'],['companyId','Company','ref:companies'],['contactId','Contact','ref:contacts'],['priority','Priority','select',['High','Medium','Low']],['done','Done','checkbox'],['notes','Notes','textarea']],cols:['done','title','due','companyId','priority']},
  claims:{one:'Claim',fields:[['date','Date','date',1],['status','Status','select',['Draft','Submitted','Approved','Paid']],['timeFrom','Time from','time'],['timeTo','Time to','time'],['origin','Trip from'],['destination','Destination'],['purpose','Purpose','textarea'],['companyId','Company','ref:companies'],['jobNo','Job / Project No'],['km','KM','number'],['meal','Meal allowance','number'],['toll','Toll / Parking','number'],['accommodation','Accommodation','number'],['entertainment','Entertainment','number'],['sundries','Sundries','number'],['taxi','Taxi','number'],['air','Air travel','number'],['advance','Advance','number'],['total','Total (RM)','number'],['submittedOn','Submitted on','date'],['paidOn','Paid on','date'],['notes','Notes','textarea']],cols:['date','destination','total','status']},
- reports:{one:'Meeting report',fields:[['date','Date','date',1],['companyId','Company','ref:companies'],['temperature','Temperature','select',['Hot','Warm','Cold']],['attendees','Attendees','textarea'],['estates','Estates','number'],['hectares','Hectares','number'],['system','Current system'],['pains','Pain points','textarea'],['modules','Modules of interest'],['questions','Questions / objections','textarea'],['budget','Budget'],['decisionMaker','Decision maker'],['timeline','Timeline'],['competitor','Competitor'],['outcome','Summary','textarea'],['nextStep','Next step'],['nextDate','Next step date','date'],['actions','Action items','textarea']],cols:['date','companyId','temperature','nextStep','nextDate']},
+ reports:{one:'Visit report',fields:[['date','Visit date','date',1],['reportRef','Report reference'],['visitType','Visit type','select',['First visit','Follow-up','Demo','Other']],['companyId','Client company','ref:companies'],['estate','Mill or estate'],['contact','Contact person'],['stage','Current stage'],['presented','What we presented','textarea'],['expects','What the client expects','textarea'],['outcome','Main outcome','textarea'],['nextContact','Next contact'],['nextDate','Next contact date','date'],['preparedBy','Prepared by'],['reviewedBy','Reviewed by']],cols:['date','reportRef','companyId','estate','visitType','stage']},
  meetings:{one:'Meeting',fields:[['title','Title','text',1],['date','Date','date'],['time','Time','time'],['companyId','Company','ref:companies'],['venue','Where','select',['HQ office','Estate','Teams / online','Other']],['place','Address / link'],['status','Status','select',['Scheduled','Done','Rescheduled','Cancelled']],['attendees','Attendees','textarea'],['notes','Notes & next step','textarea']],cols:['date','time','title','companyId','venue','status']}
 };
 const MODS={crm:{home:'dashboard',views:['dashboard','pipeline','companies','contacts','deals','tasks','activities'],btn:'+ Log a call'},meeting:{home:'meetings',views:['meetings','reports'],btn:'+ New meeting'},claim:{home:'claimdash',views:['claimdash','claims'],btn:'+ New claim'}};
 const modOf=v=>Object.keys(MODS).find(k=>MODS[k].views.includes(v))||'crm';
-const VIEWS=[['dashboard','Dashboard'],['pipeline','Pipeline'],['outlook','Outlook'],['companies','Companies'],['contacts','Contacts'],['meetings','Meetings'],['tasks','Tasks'],['activities','Activities'],['deals','Deals'],['reports','Meeting reports'],['claims','My Claims'],['claimdash','Claims dashboard']];
+const VIEWS=[['dashboard','Dashboard'],['pipeline','Pipeline'],['outlook','Outlook'],['companies','Companies'],['contacts','Contacts'],['meetings','Meetings'],['tasks','Tasks'],['activities','Activities'],['deals','Deals'],['reports','Visit reports'],['claims','My Claims'],['claimdash','Claims dashboard']];
 const D={};Object.keys(C).forEach(k=>D[k]=[]);
 const ui={q:{},f:{},showDone:false,lang:'en'};
 let db=null,mcp=null,loaded=0,booted=false;
@@ -452,7 +460,7 @@ function openForm(k,id,pre={}){
   if(!id&&k==='activities'&&!r.date){const d=new Date();r.date=ymd(d)+'T'+z(d.getHours())+':'+z(d.getMinutes());r.type=r.type||'Call'}
   editing={k,id};
   $('#sheet').innerHTML=`<h2>${id?'Edit':'New'} ${C[k].one.toLowerCase()}</h2><form id="frm" class="form">${C[k].fields.map(fd=>field(k,fd,r[fd[0]])).join('')}</form>
-  <div class="acts">${id?`<button class="btn warn l" id="del" type="button">Delete</button>`:''}${k==='companies'&&id?`<button class="btn" data-card="${esc(id)}" type="button">Company page</button>`:''}${k==='meetings'&&id?`<button class="btn" data-report="${esc(id)}" type="button">${D.reports.some(x=>x.meetingId===id)?'Open report':'Write report'}</button><button class="btn" data-claimfor="${esc(id)}" type="button">Add claim</button>`:''}${k==='contacts'&&id?`<button class="btn" data-wa="${esc(id)}" type="button">WhatsApp</button><button class="btn" data-mail="${esc(id)}" type="button">Draft email</button>`:''}<button class="btn" id="cancel" type="button">Cancel</button><button class="btn pri" id="save" type="button">Save</button></div>`;
+  <div class="acts">${id?`<button class="btn warn l" id="del" type="button">Delete</button>`:''}${k==='companies'&&id?`<button class="btn" data-card="${esc(id)}" type="button">Company page</button>`:''}${k==='meetings'&&id?`<button class="btn" data-report="${esc(id)}" type="button">${D.reports.some(x=>x.meetingId===id)?'Open visit report':'Write visit report'}</button><button class="btn" data-claimfor="${esc(id)}" type="button">Add claim</button>`:''}${k==='contacts'&&id?`<button class="btn" data-wa="${esc(id)}" type="button">WhatsApp</button><button class="btn" data-mail="${esc(id)}" type="button">Draft email</button>`:''}<button class="btn" id="cancel" type="button">Cancel</button><button class="btn pri" id="save" type="button">Save</button></div>`;
   showModal();
 }
 function showModal(){$('#modal').hidden=false;setTimeout(()=>{const i=$('#sheet input:not([type=checkbox]),#sheet select');i&&i.focus()},30)}
@@ -487,7 +495,7 @@ function companyCard(id){
   ${sec('Deals','deals',ds,x=>`<li data-open="deals:${esc(x.id)}" style="cursor:pointer"><span class="what">${esc(x.title)}<small>${esc(x.value?rm(x.value):'')}</small></span><span class="pill ${stageCls(x.stage)}">${esc(x.stage)}</span></li>`)}
   ${sec('Meetings','meetings',ms,x=>`<li data-open="meetings:${esc(x.id)}" style="cursor:pointer"><span class="when">${esc(fdate(x.date))}</span><span class="what">${esc(x.title)}<small>${esc([x.time,x.venue,x.status].filter(Boolean).join(' \u00b7 '))}</small></span></li>`)}
   ${sec('Open tasks','tasks',ts,x=>`<li data-open="tasks:${esc(x.id)}" style="cursor:pointer"><span class="when ${x.due&&x.due<today()?'late':''}">${esc(fdate(x.due))}</span><span class="what">${esc(x.title)}</span></li>`)}
-  ${sec('Meeting reports','reports',D.reports.filter(x=>x.companyId===id).sort((a,b)=>a.date<b.date?1:-1),x=>`<li data-open="reports:${esc(x.id)}" style="cursor:pointer"><span class="when">${esc(fdate(x.date))}</span><span class="what">${esc(x.temperature||'')} \u00b7 ${esc(x.nextStep||'')}</span></li>`)}
+  ${sec('Visit reports','reports',D.reports.filter(x=>x.companyId===id).sort((a,b)=>a.date<b.date?1:-1),x=>`<li data-open="reports:${esc(x.id)}" style="cursor:pointer"><span class="when">${esc(fdate(x.date))}</span><span class="what">${esc([x.visitType,x.estate,x.stage].filter(Boolean).join(' \u00b7 ')||x.title||'')}</span></li>`)}
   ${sec('Activity history','activities',as,x=>`<li data-open="activities:${esc(x.id)}" style="cursor:pointer"><span class="when">${esc(fdate((x.date||'').slice(0,10)))}</span><span class="what">${esc(x.type)} \u00b7 ${esc(x.outcome||'')}<small>${esc(x.notes||'')}</small></span></li>`)}
   <div class="acts"><button class="btn" data-open="companies:${esc(id)}" type="button">Edit company</button><button class="btn pri" data-log="${esc(id)}" type="button">+ Log a call</button><button class="btn" id="cancel" type="button">Close</button></div>`;
   showModal();
@@ -770,7 +778,7 @@ function openSettings(){editing={k:'settings'};
   <label>Usual starting point for trips<input id="s-origin" value="${esc(CS.origin)}"></label>
   <label>Claim period starts on day<select id="s-cut">${[1,...Array.from({length:27},(_,i)=>i+2)].map(n=>`<option value="${n}"${n===cutDay()?' selected':''}>${n===1?'1 (calendar month)':n+' (e.g. '+n+' Nov to '+(n-1)+' Dec = December)'}</option>`).join('')}</select></label>
   <label>Boss / HOD name<input id="s-boss" value="${esc(CS.bossName||'')}"></label>
-  <label>Boss / HOD email (for meeting reports)<input id="s-bossmail" type="email" value="${esc(CS.bossEmail||'')}"></label></form>
+  <label>Boss / HOD email (for visit reports)<input id="s-bossmail" type="email" value="${esc(CS.bossEmail||'')}"></label></form>
   <p class="note">Mileage rate is RM 0.70/km, from your company's claim form. Settings are saved in the Settings tab of your Google Sheet.</p>
   <div class="acts"><button class="btn" id="cancel" type="button">Cancel</button><button class="btn pri" id="s-save" type="button">Save</button></div>`;showModal()}
 async function saveSettings(){const v=id=>$(id).value.trim();const s={claimant:v('#s-claimant'),department:v('#s-dept'),origin:v('#s-origin'),bossName:v('#s-boss'),bossEmail:v('#s-bossmail'),cutoff:$('#s-cut').value};
@@ -1096,52 +1104,183 @@ function claimDash(){
 // ----- Meeting reports -----
 const MODULES=['Attendance','Field activities','FFB harvesting','Loose fruit collection','Fertilizer','Weeding','Evacuation','Nursery','Leave management','Claim management','Worker health & compliance','Payroll','Accounting','Sales','Dashboards & reports'];
 let rEdit=null;
+const PRODUCTS=['MyPalm Nursery','MyPalm Plantation','MyPalm Dealer','MyPalm Mill','Unmanned AI FFB Grading','AI-Based Smart Palm Oil Mill'];
+const VTYPES=['First visit','Follow-up','Demo','Other'];
+const ACT_ST=['Open','In progress','Done'];
+const assetFetch=id=>fetchBlob(id);
+const assetHref=a=>a.url||('https://drive.google.com/file/d/'+a.id+'/view');
+function nextRef(date){const d=String(date||today()).replace(/-/g,'');const n=D.reports.filter(x=>String(x.reportRef||'').startsWith('CVR-'+d)).length+1;return 'CVR-'+d+'-'+String(n).padStart(2,'0')}
+function actRows(){return rEdit.actions.map((a,i)=>`<li><input data-aact="${i}" placeholder="Action or deliverable" aria-label="Action ${i+1}" value="${esc(a.action)}"><input data-aown="${i}" placeholder="Owner" aria-label="Owner" value="${esc(a.owner)}"><input data-adue="${i}" type="date" aria-label="Due date" value="${esc(a.due)}"><select data-ast="${i}" aria-label="Status">${ACT_ST.map(s=>`<option${s===a.status?' selected':''}>${s}</option>`).join('')}</select><button class="btn sm warn" type="button" data-arm="${i}" aria-label="Remove action" title="Remove">\x26#10005;</button></li>`).join('')}
+function photoRows(){return rEdit.photos.length?rEdit.photos.map((p,i)=>`<li><span class="what"><b>${esc(p.name||'photo')}</b></span><input data-pcap="${i}" placeholder="Caption, e.g. Meeting with estate manager" aria-label="Caption" value="${esc(p.caption||'')}"><a class="btn sm" href="${esc(assetHref(p))}" target="_blank" rel="noopener">View</a><button class="btn sm warn" type="button" data-prm="${i}">Remove</button></li>`).join(''):'<li class="empty">No photos yet. Add meeting, site or equipment photos (with the client\'s permission).</li>'}
 function openReport(id,pre={}){
   const old=id?byId('reports',id):null;if(id&&!old)return;
   let r=old?{...old}:{...pre};
-  if(!old){const m=pre.meetingId&&byId('meetings',pre.meetingId);if(m){r.date=m.date;r.companyId=m.companyId;r.attendees=m.attendees||'';r.title=m.title}
-    r.date=r.date||today();const co=byId('companies',r.companyId);if(co){r.estates=co.estates??'';r.hectares=co.hectares??'';r.system=co.system||''}r.temperature=r.temperature||'Warm'}
-  rEdit={id,base:old||{},meetingId:r.meetingId||pre.meetingId||''};editing={k:'report'};
-  const F=(f,l,t='text',x)=>field('reports',[f,l,t,x],r[f]);const mods=r.modules||[];
-  $('#sheet').innerHTML=`<h2>${old?'Meeting report':'New meeting report'}</h2><form id="rf" class="form" onsubmit="return false">
-  ${F('date','Meeting date','date',1)}${F('companyId','Company','ref:companies')}
-  <label class="wide">Attendees (theirs and ours)<textarea name="attendees" id="f-attendees">${esc(r.attendees)}</textarea></label>
-  ${F('estates','No. of estates','number')}${F('hectares','Total hectares','number')}
-  ${F('system','Current system','select',['Paper','Excel','Other software','Unknown'])}${F('temperature','Lead temperature','select',['Hot','Warm','Cold'])}
-  <label class="wide">Pain points they mentioned<textarea name="pains" id="f-pains">${esc(r.pains)}</textarea></label>
-  <fieldset class="wide mods"><legend>MyPalm modules they're interested in</legend>${MODULES.map((m,i)=>`<label class="chk"><input type="checkbox" name="mod" value="${esc(m)}"${mods.includes(m)?' checked':''}> ${esc(m)}</label>`).join('')}</fieldset>
-  <label class="wide">Questions and objections raised<textarea name="questions" id="f-questions">${esc(r.questions)}</textarea></label>
-  ${F('budget','Budget available?','select',['Unknown','Yes','No','Next year'])}${F('decisionMaker','Who decides')}
-  ${F('timeline','Timeline to decide')}${F('competitor','Competitor / current vendor')}
-  <label class="wide">Summary of the meeting<textarea name="outcome" id="f-outcome">${esc(r.outcome)}</textarea></label>
-  ${F('nextStep','Next step')}${F('nextDate','Next step date','date')}
-  <label class="wide">Action items (one per line: who - what - by when). Each line becomes a task.<textarea name="actions" id="f-actions" rows="4" placeholder="Amirul - send quotation - 10/12/2026">${esc(r.actions)}</textarea></label></form>
-  <div class="acts">${old?`<button class="btn warn l" id="r-del" type="button">Delete</button><button class="btn" type="button" id="r-mail">Email to boss</button><button class="btn" type="button" id="r-doc">Save as Google Doc</button><button class="btn" type="button" id="r-copy">Copy</button>`:''}<button class="btn" id="cancel" type="button">Close</button><button class="btn pri" id="r-save" type="button">Save report</button></div>`;
+  if(!old){const m=pre.meetingId&&byId('meetings',pre.meetingId);
+    if(m){r.date=m.date;r.time=m.time||'';r.companyId=m.companyId;r.theirAttendees=m.attendees||'';r.visitType=/demo/i.test(m.type||m.title||'')?'Demo':'';if(m.venue==='Estate'&&m.place)r.estate=m.place}
+    r.date=r.date||today();const co=byId('companies',r.companyId);
+    if(co){r.address=co.address||'';const ct=D.contacts.find(c=>c.companyId===co.id&&c.role==='Decision-maker')||D.contacts.find(c=>c.companyId===co.id);
+      if(ct){r.contact=[ct.name,ct.title].filter(Boolean).join(', ');r.phoneEmail=[ct.mobile||ct.phone,ct.email].filter(Boolean).join(' / ')}
+      const dl=D.deals.find(d=>d.companyId===co.id&&d.stage!=='Won'&&d.stage!=='Lost');if(dl)r.stage=dl.stage}
+    if(!r.visitType)r.visitType=r.companyId&&D.reports.some(x=>x.companyId===r.companyId)?'Follow-up':'First visit';
+    r.salesperson=CS.claimant||'';r.region=r.region||'Malaysia';r.preparedBy=CS.claimant||'';r.reviewedBy=CS.bossName||'';r.reportRef=nextRef(r.date)}
+  rEdit={id,base:old||{},meetingId:r.meetingId||pre.meetingId||'',actions:(Array.isArray(r.actions)?r.actions:[]).map(a=>({...a})),photos:(Array.isArray(r.photos)?r.photos:[]).map(p=>({...p}))};
+  if(!rEdit.actions.length)rEdit.actions.push({action:'',owner:CS.claimant?String(CS.claimant).split(' ').slice(0,2).map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(' '):'',due:'',status:'Open'});
+  editing={k:'report'};
+  const F=(f,l,t='text',x)=>field('reports',[f,l,t,x],r[f]);const prods=Array.isArray(r.products)?r.products:[];
+  const H=(n,t,h)=>`<h3 class="wide vr-h"><span>${n}</span> ${esc(t)}${h?`<small>${esc(h)}</small>`:''}</h3>`;
+  $('#sheet').innerHTML=`<h2>${old?'Client visit report':'New client visit report'}</h2><p class="note">One report for each client visit. Fill it in on site or right after, then download the PDF.</p><form id="rf" class="form vr" onsubmit="return false">
+  ${F('reportRef','Report reference')}${F('visitType','Visit type','select',VTYPES)}
+  ${F('date','Visit date','date',1)}${F('time','Visit time','time')}
+  ${F('salesperson','Salesperson')}${F('region','Region or country')}
+  <label class="wide">Other AIREI attendees<input name="ourAttendees" id="f-ourAttendees" value="${esc(r.ourAttendees||'')}"></label>
+  ${H('1.0','Client and contact details')}
+  ${F('companyId','Client company or group','ref:companies')}${F('estate','Mill or estate name')}
+  ${F('contact','Contact person and designation')}${F('phoneEmail','Phone or WhatsApp and email')}
+  <label class="wide">Site address<input name="address" id="f-address" value="${esc(r.address||'')}"></label>
+  <label class="wide">Location and map link or GPS pin<span class="inrow"><input name="location" id="f-location" value="${esc(r.location||'')}" placeholder="Paste a Google Maps link, or tap Use my location"><button class="btn sm" type="button" id="r-gps">Use my location</button></span></label>
+  <label class="wide">Other client attendees<textarea name="theirAttendees" id="f-theirAttendees" rows="2">${esc(r.theirAttendees||'')}</textarea></label>
+  ${H('2.0','Products of interest','The exact products or modules, the site and the client\'s priority')}
+  <fieldset class="wide mods"><legend>Products</legend>${PRODUCTS.map(p=>`<label class="chk"><input type="checkbox" name="prod" value="${esc(p)}"${prods.includes(p)?' checked':''}> ${esc(p)}</label>`).join('')}</fieldset>
+  ${F('productOther','Other product')}${F('priority','Priority','select',['High','Medium','Low'])}
+  <label class="wide">Site / application<input name="site" id="f-site" value="${esc(r.site||'')}" placeholder="e.g. Nursery at Ladang Sg. Buloh, 3 estates in Pahang"></label>
+  ${H('3.0','What we presented','Products, features, demos, materials shared and benefits explained')}
+  <label class="wide"><textarea name="presented" id="f-presented" rows="4" aria-label="What we presented">${esc(r.presented||'')}</textarea></label>
+  ${H('4.0','What the client expects','Current challenges, required scope, expected results, questions and concerns')}
+  <label class="wide"><textarea name="expects" id="f-expects" rows="4" aria-label="What the client expects">${esc(r.expects||'')}</textarea></label>
+  ${H('5.0','Opportunity and visit outcome')}
+  ${F('stage','Current stage','select',STAGES)}${F('budget','Indicative budget and currency')}
+  ${F('timeline','Expected decision or project timeline')}${F('decisionMaker','Decision maker and approval process')}
+  <label class="wide">Main outcome or agreement<textarea name="outcome" id="f-outcome" rows="3">${esc(r.outcome||'')}</textarea></label>
+  ${H('6.0','Next steps and follow-up','Each action with an owner and due date. Open actions become tasks in your CRM.')}
+  <div class="wide"><ol class="actlist" id="r-acts">${actRows()}</ol><button class="btn sm pri" type="button" id="r-addact">+ Add action</button></div>
+  ${F('nextContact','Next client contact or meeting')}${F('nextDate','Next contact date','date')}
+  <label class="wide">Support required from AIREI<textarea name="support" id="f-support" rows="2">${esc(r.support||'')}</textarea></label>
+  ${H('7.0','Visit photographs','Client meeting and site or equipment photos, with the client\'s permission')}
+  <div class="wide"><ul class="list att" id="r-photos">${photoRows()}</ul><div class="rowacts"><label class="btn sm mob" style="cursor:pointer">Take photo<input id="r-cam" type="file" accept="image/*" capture="environment" hidden></label><label class="btn sm pri" style="cursor:pointer">+ Add photos<input id="r-file" type="file" accept="image/*" multiple hidden></label></div></div>
+  ${H('','Sign-off')}
+  ${F('preparedBy','Prepared by')}${F('submitted','Submission date','date')}
+  ${F('reviewedBy','Reviewed by')}${F('reviewDate','Review date','date')}
+  </form>
+  <div class="acts">${old?`<button class="btn warn l" id="r-del" type="button">Delete</button><button class="btn" type="button" id="r-pdf">Download PDF</button><button class="btn" type="button" id="r-mail">Email to boss</button><button class="btn" type="button" id="r-copy">Copy</button>`:''}<button class="btn" id="cancel" type="button">Close</button><button class="btn pri" id="r-save" type="button">Save report</button></div>`;
+  const ra=$('#r-acts');
+  ra.addEventListener('input',e=>{const t=e.target,d=t.dataset;const i=+(d.aact??d.aown??d.adue??d.ast);if(isNaN(i))return;const a=rEdit.actions[i];if(d.aact!==undefined)a.action=t.value;else if(d.aown!==undefined)a.owner=t.value;else if(d.adue!==undefined)a.due=t.value;else a.status=t.value});
+  ra.addEventListener('change',e=>{const d=e.target.dataset;if(d.ast!==undefined)rEdit.actions[+d.ast].status=e.target.value;if(d.adue!==undefined)rEdit.actions[+d.adue].due=e.target.value});
+  ra.addEventListener('click',e=>{const t=e.target.closest('[data-arm]');if(!t)return;e.preventDefault();e.stopPropagation();rEdit.actions.splice(+t.dataset.arm,1);ra.innerHTML=actRows()});
+  $('#r-addact').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();rEdit.actions.push({action:'',owner:'',due:'',status:'Open'});ra.innerHTML=actRows();const x=ra.querySelectorAll('[data-aact]');x[x.length-1].focus()});
+  const rp=$('#r-photos');
+  rp.addEventListener('input',e=>{const d=e.target.dataset;if(d.pcap!==undefined)rEdit.photos[+d.pcap].caption=e.target.value});
+  rp.addEventListener('click',e=>{const t=e.target.closest('[data-prm]');if(!t)return;e.preventDefault();e.stopPropagation();rEdit.photos.splice(+t.dataset.prm,1);rp.innerHTML=photoRows()});
+  $('#r-file').addEventListener('change',e=>{uploadPhotos([...e.target.files]);e.target.value=''});
+  $('#r-cam').addEventListener('change',e=>{uploadPhotos([...e.target.files]);e.target.value=''});
+  $('#r-gps').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(!navigator.geolocation){toast('Location is not available on this device.');return}
+    toast('Getting your location\u2026',4000);navigator.geolocation.getCurrentPosition(p=>{const v=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);$('#f-location').value='https://maps.google.com/?q='+v;toast('Location added')},()=>toast('Could not get your location. Allow location access for this site, then try again.',7000),{enableHighAccuracy:true,timeout:15000})});
+  $('#f-date').addEventListener('change',e=>{const f=$('#f-reportRef');if(!old&&f&&/^CVR-\d{8}-\d\d$/.test(f.value))f.value=nextRef(e.target.value)});
   showModal()}
+async function uploadPhotos(files){
+  if(!assets){toast('Uploading needs this page open on claude.ai.');return}
+  for(const f of files){
+    if(/heic|heif/i.test(f.type||f.name)){toast('HEIC photos are not supported. On iPhone, set Camera \u2192 Formats \u2192 Most Compatible, or send it as JPG.',8000);continue}
+    toast('Uploading '+esc(f.name)+'\u2026',2500);
+    try{const b=await shrink(f);const a=await assets.upload(b,'Visit - '+f.name,($('#f-date')&&$('#f-date').value)||today());rEdit.photos.push({id:a.id,url:a.url||'',name:f.name,type:b.type||f.type,caption:''});$('#r-photos').innerHTML=photoRows()}
+    catch(e){toast('Could not upload '+esc(f.name)+'. Try again.',6000)}}}
 function readReport(){const f=$('#rf').elements;const o={};
-  for(const k of ['date','companyId','attendees','system','temperature','pains','questions','budget','decisionMaker','timeline','competitor','outcome','nextStep','nextDate','actions'])o[k]=f[k]?f[k].value.trim():'';
-  for(const k of ['estates','hectares'])o[k]=f[k]&&f[k].value!==''?Number(f[k].value):null;
-  o.modules=[...$('#rf').querySelectorAll('input[name=mod]:checked')].map(x=>x.value);return o}
+  for(const k of ['reportRef','visitType','date','time','salesperson','region','ourAttendees','companyId','estate','contact','phoneEmail','address','location','theirAttendees','productOther','priority','site','presented','expects','stage','budget','timeline','decisionMaker','outcome','nextContact','nextDate','support','preparedBy','submitted','reviewedBy','reviewDate'])o[k]=f[k]?f[k].value.trim():'';
+  o.products=[...$('#rf').querySelectorAll('input[name=prod]:checked')].map(x=>x.value);
+  o.actions=rEdit.actions.filter(a=>String(a.action||'').trim()).map(a=>({...a,action:a.action.trim(),owner:String(a.owner||'').trim()}));
+  o.photos=rEdit.photos;return o}
 async function saveReport(){if(!$('#rf').reportValidity())return;const o=readReport();try{o.companyId=await resolveRef('companies',o.companyId)}catch(e){toast('Could not save. Try again.');return}const now=new Date().toISOString();const b=rEdit.base;
-  const doc={...b,...o,meetingId:b.meetingId||rEdit.meetingId||'',title:'Meeting report \u00b7 '+(nameOf('companies',o.companyId)||''),updatedAt:now};delete doc.id;if(!rEdit.id)doc.createdAt=now;
-  $('#r-save').disabled=true;
+  if(!o.submitted)o.submitted=today();if(!o.reportRef)o.reportRef=nextRef(o.date);
+  const co=nameOf('companies',o.companyId)||'';
+  const doc={...b,...o,meetingId:b.meetingId||rEdit.meetingId||'',title:'Visit report \u00b7 '+[co,o.estate].filter(Boolean).join(' \u00b7 '),updatedAt:now};delete doc.id;if(!rEdit.id)doc.createdAt=now;
+  $('#r-save').disabled=true;let made=0;
   try{let id=rEdit.id;
-    if(!doc.tasksCreated){const lines=o.actions.split('\n').map(s=>s.trim()).filter(Boolean);
-      for(const l of lines)await put('tasks',null,{title:l,due:o.nextDate||addDays(today(),7),companyId:o.companyId,priority:'High',done:false});
-      if(o.nextStep)await put('tasks',null,{title:o.nextStep,due:o.nextDate||addDays(today(),7),companyId:o.companyId,priority:'High',done:false});
-      doc.tasksCreated=true}
+    for(const a of doc.actions){if(a.taskId)continue;a.taskId=await put('tasks',null,{title:a.action+(a.owner?' ('+a.owner+')':''),due:a.due||o.nextDate||addDays(today(),7),companyId:o.companyId,priority:'High',done:a.status==='Done'});made++}
+    if(o.nextContact&&!doc.nextTaskId){doc.nextTaskId=await put('tasks',null,{title:'Next contact: '+o.nextContact,due:o.nextDate||addDays(today(),7),companyId:o.companyId,priority:'High',done:false});made++}
     if(id)await db.collection('reports').doc(id).set(doc);else{id=(await db.collection('reports').add(doc)).id}
     if(doc.meetingId){const m=byId('meetings',doc.meetingId);if(m&&m.status!=='Done'){const{id:mid,...mr}=m;await put('meetings',mid,{...mr,status:'Done'})}}
-    const deal=D.deals.find(d=>d.companyId===o.companyId&&d.stage!=='Won'&&d.stage!=='Lost');if(deal&&STAGES.indexOf(deal.stage)<4){const{id:did,...dr}=deal;await put('deals',did,{...dr,stage:'Presented'})}
-    const co=byId('companies',o.companyId);if(co){const{id:cid,...cr}=co;const ch={};if(o.estates!=null&&!cr.estates)ch.estates=o.estates;if(o.hectares!=null&&!cr.hectares)ch.hectares=o.hectares;if(o.system&&(!cr.system||cr.system==='Unknown'))ch.system=o.system;if(Object.keys(ch).length)await put('companies',cid,{...cr,...ch})}
-    rEdit.id=id;rEdit.base={...doc};toast('Report saved. Tasks created, deal moved to Presented.');openReport(id)}
+    let moved='';const deal=D.deals.find(d=>d.companyId===o.companyId&&d.stage!=='Won'&&d.stage!=='Lost');
+    if(deal&&o.stage&&STAGES.includes(o.stage)&&o.stage!==deal.stage){const{id:did,...dr}=deal;await put('deals',did,{...dr,stage:o.stage});moved=' Deal moved to '+o.stage+'.'}
+    const c=byId('companies',o.companyId);if(c&&o.address&&!c.address){const{id:cid,...cr}=c;await put('companies',cid,{...cr,address:o.address})}
+    rEdit.id=id;rEdit.base={...doc};toast('Report saved.'+(made?` ${made} task${made>1?'s':''} added.`:'')+moved);openReport(id)}
   catch(e){$('#r-save').disabled=false;toast('Could not save the report. Try again.')}}
-function reportText(r){const co=nameOf('companies',r.companyId);return [`MEETING REPORT: ${co}`,`Date: ${dmy(r.date)}`,`Attendees: ${r.attendees||'-'}`,`Estates: ${r.estates??'-'} \u00b7 Hectares: ${r.hectares??'-'} \u00b7 Current system: ${r.system||'-'}`,`Lead temperature: ${r.temperature||'-'}`,``,`Pain points:`,r.pains||'-',``,`Modules of interest: ${(r.modules||[]).join(', ')||'-'}`,``,`Questions / objections:`,r.questions||'-',``,`Budget: ${r.budget||'-'} \u00b7 Decision maker: ${r.decisionMaker||'-'} \u00b7 Timeline: ${r.timeline||'-'} \u00b7 Competitor: ${r.competitor||'-'}`,``,`Summary:`,r.outcome||'-',``,`Next step: ${r.nextStep||'-'} (${r.nextDate?dmy(r.nextDate):'no date'})`,``,`Action items:`,r.actions||'-'].join('\n')}
-function reportHtml(r){const co=nameOf('companies',r.companyId);const row=(a,b)=>`<tr><td><b>${esc(a)}</b></td><td>${esc(b??'-').replace(/\n/g,'<br>')}</td></tr>`;
-  return `<h2>Meeting report: ${esc(co)}</h2><table border="1" cellpadding="6" cellspacing="0">${row('Date',dmy(r.date))}${row('Attendees',r.attendees)}${row('Estates / hectares',(r.estates??'-')+' / '+(r.hectares??'-'))}${row('Current system',r.system)}${row('Lead temperature',r.temperature)}${row('Pain points',r.pains)}${row('Modules of interest',(r.modules||[]).join(', '))}${row('Questions / objections',r.questions)}${row('Budget',r.budget)}${row('Decision maker',r.decisionMaker)}${row('Timeline',r.timeline)}${row('Competitor',r.competitor)}${row('Summary',r.outcome)}${row('Next step',(r.nextStep||'-')+(r.nextDate?' by '+dmy(r.nextDate):''))}${row('Action items',r.actions)}</table><p>Prepared by ${esc(CS.claimant)}, ${esc(CS.department)}, AIREI Sdn Bhd.</p>`}
+function reportText(r){const co=nameOf('companies',r.companyId);const L=(a,b)=>`${a}: ${b||'-'}`;return ['CLIENT VISIT REPORT',L('Report reference',r.reportRef),L('Visit date and time',dmy(r.date)+(r.time?' '+r.time:'')),L('Salesperson',r.salesperson),L('Visit type',r.visitType),L('Region or country',r.region),L('Other AIREI attendees',r.ourAttendees),'','1.0 CLIENT AND CONTACT DETAILS',L('Client company or group',co),L('Mill or estate name',r.estate),L('Contact person and designation',r.contact),L('Phone or WhatsApp and email',r.phoneEmail),L('Site address',r.address),L('Location',r.location),L('Other client attendees',r.theirAttendees),'','2.0 PRODUCTS OF INTEREST',[...(r.products||[]),r.productOther].filter(Boolean).join(', ')||'-',L('Site / application',r.site),L('Priority',r.priority),'','3.0 WHAT WE PRESENTED',r.presented||'-','','4.0 WHAT THE CLIENT EXPECTS',r.expects||'-','','5.0 OPPORTUNITY AND VISIT OUTCOME',L('Current stage',r.stage),L('Indicative budget and currency',r.budget),L('Expected decision or project timeline',r.timeline),L('Decision maker and approval process',r.decisionMaker),L('Main outcome or agreement',r.outcome),'','6.0 NEXT STEPS AND FOLLOW-UP',...((r.actions||[]).length?(r.actions||[]).map((a,i)=>`${i+1}. ${a.action} | ${a.owner||'-'} | ${a.due?dmy(a.due):'-'} | ${a.status||'Open'}`):['-']),L('Next client contact or meeting',(r.nextContact||'-')+(r.nextDate?' ('+dmy(r.nextDate)+')':'')),L('Support required from AIREI',r.support),'',L('Prepared by',r.preparedBy)+'   '+L('Submission date',r.submitted?dmy(r.submitted):''),L('Reviewed by',r.reviewedBy)+'   '+L('Review date',r.reviewDate?dmy(r.reviewDate):'')].join('\n')}
+function reportHtml(r){return '<pre style="font-family:Calibri,Arial,sans-serif;font-size:14px;white-space:pre-wrap">'+esc(reportText(r))+'</pre>'}
+
+// ----- Client visit report PDF (company template layout) -----
+async function imgForPdf(pdf,blob){let b=blob;
+  if(!/^image\/(jpeg|png)$/.test(b.type)){try{const bmp=await createImageBitmap(b);const cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;cv.getContext('2d').drawImage(bmp,0,0);b=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85))}catch(e){return null}}
+  const u=new Uint8Array(await b.arrayBuffer());try{return b.type==='image/png'?await pdf.embedPng(u):await pdf.embedJpg(u)}catch(e){try{return await pdf.embedPng(u)}catch(e2){return null}}}
+async function buildVisitPdf(r){
+  await loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');const {PDFDocument,StandardFonts,rgb}=PDFLib;
+  const pdf=await PDFDocument.create();const F=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold),I=await pdf.embedFont(StandardFonts.HelveticaOblique);
+  let logo=null;try{const x=await fetch(window.AIREI_PNG);if(x.ok)logo=await pdf.embedPng(new Uint8Array(await x.arrayBuffer()))}catch(e){}
+  const W=612,H=792,ML=50,MR=50,CW=W-ML-MR,BOT=60;const ink=rgb(0.1,0.1,0.1),blue=rgb(0.2,0.45,0.75),grey=rgb(0.4,0.4,0.4),line=rgb(0.6,0.6,0.6),pale=rgb(0.93,0.93,0.93);
+  const co=nameOf('companies',r.companyId)||'';
+  let pg,y,pn=0;
+  const T=(t,x,yy,o={})=>pg.drawText(pdfTxt(t),{x,y:yy,size:o.size||9,font:o.font||F,color:o.color||ink});
+  const wrap=(t,w,size=9,f=F)=>{const out=[];for(const para of String(t??'').split(/\r?\n/)){let cur='';for(const wd of pdfTxt(para).split(/\s+/)){if(!wd)continue;const nx=cur?cur+' '+wd:wd;if(f.widthOfTextAtSize(nx,size)<=w)cur=nx;else{if(cur)out.push(cur);let s=wd;while(f.widthOfTextAtSize(s,size)>w){let k=s.length;while(k>1&&f.widthOfTextAtSize(s.slice(0,k),size)>w)k--;out.push(s.slice(0,k));s=s.slice(k)}cur=s}}out.push(cur)}return out};
+  const footer=()=>{T('Client visit report  |  Internal use   -   Page '+pn,ML,32,{size:7.5,color:grey})};
+  const newPage=()=>{if(pg)footer();pg=pdf.addPage([W,H]);pn++;y=H-50};
+  const need=h=>{if(y-h<BOT)newPage()};
+  // page 1 header
+  newPage();
+  if(logo){const lw=160,lh=lw*logo.height/logo.width;pg.drawImage(logo,{x:ML-4,y:y-lh+6,width:lw,height:lh})}
+  const ax=ML+250;T('AIREI SDN. BHD. (1295337-H)',ax,y-4,{size:7.5,font:B});T('Radius Business Park, H4-1, Jalan Radius 1/1E, 63000',ax,y-14,{size:7.5});T('Cyberjaya, Selangor, Malaysia.',ax,y-24,{size:7.5});T('Tel: +603-86850888  |  Website: www.airei.com.my',ax,y-34,{size:7.5});
+  y-=78;T('CLIENT VISIT REPORT',ML,y,{size:20,font:B,color:blue});y-=20;
+  for(const l of wrap('Complete one report for each client visit to record the discussion, client requirements and follow-up commitments. Attach clear photographs with captions.',CW,8.5)){T(l,ML,y,{size:8.5});y-=11}
+  y-=6;pg.drawLine({start:{x:ML,y},end:{x:ML+CW,y},thickness:0.6,color:line});y-=18;
+  const kv2=(l1,v1,l2,v2)=>{const lw=95,vw=CW/2-lw-14;const a=wrap(v1,vw),b=wrap(v2,vw);const n=Math.max(a.length,b.length);need(n*11+8);
+    T(l1,ML+4,y,{size:8.5});T(':',ML+lw-6,y,{size:8.5});a.forEach((s,i)=>T(s,ML+lw+2,y-i*11,{size:8.5}));
+    const x2=ML+CW/2+4;T(l2,x2,y,{size:8.5});T(':',x2+lw+10,y,{size:8.5});b.forEach((s,i)=>T(s,x2+lw+18,y-i*11,{size:8.5}));y-=n*11+9};
+  kv2('Report reference',r.reportRef,'Visit date and time',dmy(r.date)+(r.time?', '+r.time:''));
+  kv2('Salesperson',r.salesperson,'Region or country',r.region);
+  kv2('Visit type',r.visitType,'Other AIREI attendees',r.ourAttendees);
+  y+=2;pg.drawLine({start:{x:ML,y},end:{x:ML+CW,y},thickness:0.6,color:line});y-=20;
+  const head=(t,hint)=>{need(40);T(t,ML,y,{size:10.5,font:B,color:blue});if(hint){const hw=B.widthOfTextAtSize(pdfTxt(t),10.5)+6;const hl=wrap('('+hint+')',CW-hw,8,I);hl.forEach((s,i)=>T(s,i?ML:ML+hw,y-i*11,{size:8,font:I,color:blue}));y-=(hl.length-1)*11}y-=18};
+  const kv=(l,v)=>{const lw=170,vw=CW-lw-14;const a=wrap(v||'',vw);need(a.length*11+8);T(l,ML+4,y,{size:8.5});T(':',ML+lw,y,{size:8.5});a.forEach((s,i)=>T(s,ML+lw+10,y-i*11,{size:8.5}));y-=Math.max(1,a.length)*11+9};
+  head('1.0 Client and contact details');
+  kv('Client company or group',co);kv('Mill or estate name',r.estate);kv('Contact person and designation',r.contact);kv('Phone or WhatsApp and email',r.phoneEmail);kv('Site address',r.address);kv('Location and map link or GPS pin',r.location);kv('Other client attendees',r.theirAttendees);
+  y-=8;head('2.0 Products of interest','List the exact products or modules, the intended site and the client\'s priority');
+  const prods=r.products||[];const box=(x,yy,on)=>{pg.drawRectangle({x,y:yy-1.5,width:8,height:8,borderColor:ink,borderWidth:0.6});if(on){pg.drawLine({start:{x:x+1.5,y:yy+2.5},end:{x:x+3.5,y:yy},thickness:1.2,color:blue});pg.drawLine({start:{x:x+3.5,y:yy},end:{x:x+7.5,y:yy+6.5},thickness:1.2,color:blue})}};
+  for(const p of PRODUCTS){need(14);box(ML+18,y,prods.includes(p));T(p,ML+32,y,{size:8.5});y-=14}
+  need(14);box(ML+18,y,!!r.productOther);T('Other : '+(r.productOther||''),ML+32,y,{size:8.5});y-=22;
+  kv('Site/ Application',r.site);kv('Priority',r.priority);
+  const tbox=t=>{let a=wrap(t||'',CW-16,9);let first=true;
+    while(a.length){const room=Math.floor((y-BOT-16)/12);if(room<3){newPage();continue}
+      const take=a.splice(0,room);let hh=take.length*12+16;if(first&&!a.length)hh=Math.max(80,hh);if(y-hh<BOT){a=take.concat(a);newPage();continue}
+      pg.drawRectangle({x:ML,y:y-hh,width:CW,height:hh,borderColor:line,borderWidth:0.7});take.forEach((s,k)=>T(s,ML+8,y-14-k*12,{size:9}));y-=hh;first=false;if(a.length)newPage()}
+    y-=18};
+  newPage();
+  head('3.0 What we presented','Products, features, demonstrations, materials shared and benefits explained');tbox(r.presented);
+  head('4.0  What the client expects','Current challenges, required scope, expected results, questions and concerns');tbox(r.expects);
+  head('5.0 Opportunity and visit outcome');
+  kv('Client and visit date',[co,r.estate].filter(Boolean).join(' - ')+(r.date?', '+dmy(r.date):''));kv('Current stage',r.stage);kv('Indicative budget and currency',r.budget);kv('Expected decision or project timeline',r.timeline);kv('Decision maker and approval process',r.decisionMaker);kv('Main outcome or agreement',r.outcome);
+  y-=8;head('6.0 Next steps and follow-up','Record each agreed action with a named owner and due date. Include any information or action required from the client.');
+  const cols=[['Action or deliverable',CW*0.47],['Owner',CW*0.19],['Due date',CW*0.165],['Status',CW*0.175]];const cx=[];let acc=ML;cols.forEach(c=>{cx.push(acc);acc+=c[1]});
+  const thead=()=>{need(18);cols.forEach(([l,w],i)=>{pg.drawRectangle({x:cx[i],y:y-16,width:w,height:16,color:pale,borderColor:line,borderWidth:0.5});const tw=B.widthOfTextAtSize(l,8);T(l,cx[i]+(w-tw)/2,y-11,{size:8,font:B})});y-=16};
+  thead();const acts=(r.actions||[]).length?r.actions:[{},{},{}];
+  for(const a of acts){const cells=[a.action||'',a.owner||'',a.due?dmy(a.due):'',a.action?(a.status||'Open'):''].map((v,i)=>wrap(v,cols[i][1]-8,8.5));const n=Math.max(1,...cells.map(c=>c.length));const h=n*11+7;
+    if(y-h<BOT){newPage();thead()}cols.forEach(([,w],i)=>{pg.drawRectangle({x:cx[i],y:y-h,width:w,height:h,borderColor:line,borderWidth:0.5});cells[i].forEach((s,k)=>T(s,cx[i]+4,y-11-k*11,{size:8.5}))});y-=h}
+  y-=22;kv('Next client contact or meeting',(r.nextContact||'')+(r.nextDate?(r.nextContact?' - ':'')+dmy(r.nextDate):''));kv('Support required from AIREI',r.support);
+  // photos
+  newPage();head('7.0 Visit photographs','Insert client meeting and relevant site or equipment photographs with the client\'s permission. Add more photo pages if needed.');
+  const ph=r.photos||[];const cw=CW/2,ih=150,caph=36;const slots=Math.max(4,ph.length+(ph.length%2));
+  for(let i=0;i<slots;i+=2){if(y-(ih+caph)<BOT+(i+2>=slots?70:0)){newPage();y-=6}
+    for(let j=0;j<2;j++){const p=ph[i+j];const x=ML+j*cw;pg.drawRectangle({x,y:y-ih,width:cw,height:ih,borderColor:line,borderWidth:0.6});pg.drawRectangle({x,y:y-ih-caph,width:cw,height:caph,borderColor:line,borderWidth:0.6});
+      if(p){try{const res=await assetFetch(p.id);if(res.ok){const im=await imgForPdf(pdf,await res.blob());if(im){const s=Math.min((cw-10)/im.width,(ih-10)/im.height);const w=im.width*s,h=im.height*s;pg.drawImage(im,{x:x+(cw-w)/2,y:y-ih+(ih-h)/2,width:w,height:h})}}}catch(e){}}
+      const cl=wrap('Caption: '+(p&&p.caption||''),cw-10,8.5);cl.slice(0,2).forEach((s,k)=>T(s,x+5,y-ih-13-k*11,{size:8.5}))}
+    y-=ih+caph}
+  need(60);y-=34;
+  const sx=ML+CW/2+20;T('Prepared by',ML+4,y,{size:8.5});T(':  '+(r.preparedBy||''),ML+75,y,{size:8.5});T('Submission date',sx,y,{size:8.5});T(':  '+(r.submitted?dmy(r.submitted):''),sx+85,y,{size:8.5});y-=20;
+  T('Reviewed by',ML+4,y,{size:8.5});T(':  '+(r.reviewedBy||''),ML+75,y,{size:8.5});T('Review date',sx,y,{size:8.5});T(':  '+(r.reviewDate?dmy(r.reviewDate):''),sx+85,y,{size:8.5});
+  footer();pdf.setTitle('Client Visit Report '+(r.reportRef||''));
+  const safe=s=>String(s||'').replace(/[\\/:*?"<>|]+/g,' ').trim();
+  return {name:`${safe(r.reportRef)} - Client Visit Report - ${safe(r.estate||co)} - ${dmy(r.date).replace(/\//g,'-')}.pdf`,blob:new Blob([await pdf.save()],{type:'application/pdf'})}}
+async function reportPdf(){const r=byId('reports',rEdit&&rEdit.id);if(!r){toast('Save the report first.');return}const b=$('#r-pdf');if(b)b.disabled=true;toast('Building the PDF\u2026',4000);
+  try{const f=await buildVisitPdf(r);await saveFile(f.name,f.blob)}catch(e){toast('Could not build the PDF: '+esc(e.message||e),8000)}finally{if(b)b.disabled=false}}
 async function reportMail(){const r=byId('reports',rEdit.id);if(!r)return;
   if(!CS.bossEmail){toast('Add your boss\'s email in Settings first.');openSettings();return}
-  if(!mcp){const co=nameOf('companies',r.companyId);const L=mailLinks(CS.bossEmail,'Meeting report: '+co+' ('+dmy(r.date)+')','Dear '+(CS.bossName||'Sir / Madam')+',\n\nPlease find my report for the meeting with '+co+' on '+dmy(r.date)+'.\n\n'+reportText(r)+'\n\nBest regards,\n'+SIG);window.open(L.outlook,'_blank');return}
+  if(!mcp){const co=nameOf('companies',r.companyId);const L=mailLinks(CS.bossEmail,'Client visit report: '+co+' ('+dmy(r.date)+')','Dear '+(CS.bossName||'Sir / Madam')+',\n\nPlease find my client visit report for '+co+' on '+dmy(r.date)+'.\n\n'+reportText(r)+'\n\nBest regards,\n'+SIG);window.open(L.outlook,'_blank');return}
   const co=nameOf('companies',r.companyId);const body=`<p>Dear ${esc(CS.bossName||'Sir / Madam')},</p><p>Please find below my report for the meeting with ${esc(co)} on ${esc(dmy(r.date))}.</p>`+reportHtml(r)+`<p>Best regards,<br>${esc(SIG).replace(/\n/g,'<br>')}</p>`;
   try{const res=await mcp.callTool(MS,'outlook_create_draft',{to:[CS.bossEmail],subject:`Meeting report: ${co} (${dmy(r.date)})`,body,bodyType:'html'},{cache:false});
     let link='';for(const bl of (res&&res.content)||[]){const mm=bl&&typeof bl.text==='string'&&bl.text.match(/https:\/\/outlook\.[^\s"'<>]+/);if(mm){link=mm[0];break}}
@@ -1244,7 +1383,7 @@ async function saveMeeting(){const f=$('#mf');if(!f.reportValidity())return;
 
 document.addEventListener('click',async e=>{
   if(!e.target.closest('#topmenu,#b-more')){const tp=document.querySelector('.top');if(tp)tp.classList.remove('open')}
-  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-xlsx,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
+  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-xlsx,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-pdf,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
   if(!t||e.target.closest('select,input[type=checkbox]'))return;
   if(t.dataset.mtype&&mEdit){mEdit.type=t.dataset.mtype;document.querySelectorAll('#m-types button').forEach(b=>b.classList.toggle('on',b.dataset.mtype===mEdit.type));mEdit.autoTitle&&mEdit.autoTitle();return}
   if(t.dataset.venue&&mEdit){mEdit.venue=t.dataset.venue;document.querySelectorAll('#m-venue button').forEach(b=>b.classList.toggle('on',b.dataset.venue===mEdit.venue));$('#m-placelbl').textContent=(VENUES.find(x=>x[0]===mEdit.venue)||VENUES[3])[1];return}
@@ -1267,6 +1406,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='r-save')return saveReport();
   if(t.id==='r-mail')return reportMail();
   if(t.id==='r-doc')return reportDoc();
+  if(t.id==='r-pdf')return reportPdf();
   if(t.id==='r-copy'){const r=byId('reports',rEdit&&rEdit.id);if(r){try{await navigator.clipboard.writeText(reportText(r));toast('Report copied')}catch(err){toast('Copy is blocked here. Use Email or Google Doc instead.')}}return}
   if(t.id==='c-del'||t.id==='r-del'){if(t.dataset.armed){try{await db.collection(t.id==='c-del'?'claims':'reports').doc(t.id==='c-del'?cEdit.id:rEdit.id).delete();closeModal();toast('Deleted')}catch(err){toast('Could not delete. Try again.')}}else{t.dataset.armed=1;t.textContent='Click again to delete'}return}
   if(t.id==='wa-go'){if(!/^https:\/\/wa\.me\//.test(t.href)){e.preventDefault();return}waLogged().then(()=>{closeModal();toast('WhatsApp opened'+($('#wa-log')?'':''))}).catch(()=>{});return}
