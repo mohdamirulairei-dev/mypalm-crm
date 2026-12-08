@@ -378,7 +378,7 @@ function dash(){
   const calls=wk.filter(a=>a.type==='Call').length;
   const got=wk.filter(a=>a.outcome==='Got contact details').length;
   // booked this week = new meetings + calls logged "Presentation booked" + deals moved to "Presentation booked" (one per company)
-  const bk=new Set();D.meetings.filter(m=>m.status!=='Cancelled'&&String(m.createdAt||'').slice(0,10)>=ws).forEach(m=>bk.add(m.companyId||'m:'+m.id));
+  const bk=new Set();D.meetings.filter(m=>m.status!=='Cancelled'&&String(m.createdAt||'').slice(0,10)>=ws&&String(m.date||'')>=ws).forEach(m=>bk.add(m.companyId||'m:'+m.id));
   wk.filter(a=>a.outcome==='Presentation booked').forEach(a=>bk.add(a.companyId||'a:'+a.id));
   D.deals.filter(d=>String(d.bookedOn||(d.stage==='Presentation booked'?d.updatedAt:'')||'').slice(0,10)>=ws).forEach(d=>bk.add(d.companyId||'d:'+d.id));
   const booked=bk.size;
