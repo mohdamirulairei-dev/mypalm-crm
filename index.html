@@ -1027,15 +1027,18 @@ async function drawClaimForm(pdf,F,B,logo,rows,m){
   const hex=h=>rgb(parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255);
   const GREEN=hex('84E291'),BLUE=hex('A6C9EB'),YELLOW=hex('FFFF00');
   const CWD=[12,8.71,8.71,12.43,12.43,12.43,9.71,14.29,13.86,8.71,8.71,12,10.86,15,14.43,11.43];
-  const RH={16:30,17:40,30:25.5,45:28};for(let r=18;r<=27;r++)RH[r]=15.5;for(let r=31;r<=41;r++)RH[r]=21;
-  const rh=r=>RH[r]||14.25;
-  const cw=CWD.map(w=>(w*7+5)*0.75);const Wt=cw.reduce((a,b)=>a+b,0);let Ht=0;for(let r=1;r<=50;r++)Ht+=rh(r);
+  // rows grow with the number of trips: up to 15 per form, then the trips are shared evenly across more forms
+  const MAXR=15,pages=Math.max(1,Math.ceil(rows.length/MAXR)),N=Math.max(9,Math.ceil(rows.length/pages)),P=Math.max(11,N),dr=N-9,dp=P-11,multi=pages>1;
+  const L=r=>r<=27?(r<=17?r:r+dr):r+dr+(multi?1:0)+(r>=42?dp:0);
+  const RH={16:30,17:40,[L(30)]:25.5,[L(45)]:28};for(let r=18;r<=18+N+(multi?1:0);r++)RH[r]=15.5;for(let r=L(31);r<L(31)+P;r++)RH[r]=N>9?16:21;
+  const rh=r=>RH[r]||14.25;const LAST=L(50);
+  const cw=CWD.map(w=>(w*7+5)*0.75);const Wt=cw.reduce((a,b)=>a+b,0);let Ht=0;for(let r=1;r<=LAST;r++)Ht+=rh(r);
   const s=Math.min((W-56)/Wt,(H-44)/Ht);const ox=(W-Wt*s)/2,oy=H-22;
   const X=[0,ox];for(let c=1;c<=16;c++)X.push(X[c]+cw[c-1]*s);
-  const Y=[0,oy];for(let r=1;r<=51;r++)Y.push(Y[r]-rh(r)*s);
+  const Y=[0,oy];for(let r=1;r<=LAST+1;r++)Y.push(Y[r]-rh(r)*s);
   const FS=11*s,LW=0.6;
   const money=v=>num(v)?num(v).toFixed(2):'';
-  const chunks=[];for(let i=0;i<rows.length;i+=9)chunks.push(rows.slice(i,i+9));if(!chunks.length)chunks.push([]);
+  const chunks=[];for(let i=0;i<rows.length;i+=N)chunks.push(rows.slice(i,i+N));if(!chunks.length)chunks.push([]);
   for(const [pi,chunk] of chunks.entries()){
     const pg=pdf.addPage([W,H]);
     const T=(t,x,y,o={})=>pg.drawText(pdfTxt(t),{x,y,size:o.size||FS,font:o.font||F,color:o.color||black});
@@ -1072,24 +1075,27 @@ async function drawClaimForm(pdf,F,B,logo,rows,m){
     h17.forEach((t,i)=>cell(i+1,17,i+1,17,{text:t,align:'center',wrap:true}));
     cell(15,17,15,17,{text:'Advance Payment (RM)',bold:true,align:'center',wrap:true});cell(16,17,16,17,{text:'Balance (RM) (Total - Advance Payment)',bold:true,align:'center',wrap:true});
     const sum={d:0,e:0,f:0,g:0,h:0,i:0,j:0,k:0,l:0,m:0,o:0,p:0};
-    for(let k=0;k<9;k++){const r=18+k,c=chunk[k];
+    for(let k=0;k<N;k++){const r=18+k,c=chunk[k];
       if(!c){for(let col=1;col<=16;col++)cell(col,r,col,r);continue}
       const tot=lineTotal(c),adv=num(c.advance);
       const v=[dmy(c.date),c.timeFrom||'',c.timeTo||'',money(c.meal),num(c.km)?String(num(c.km)):'',num(c.km)?mileage(c).toFixed(2):'',money(c.toll),money(c.accommodation),money(c.entertainment),money(c.sundries),money(c.taxi),money(c.air),tot.toFixed(2),c.jobNo||'',adv.toFixed(2),(tot-adv).toFixed(2)];
       v.forEach((t,i)=>cell(i+1,r,i+1,r,{text:t,align:i<3?'center':i===13?'left':i>=14?'center':'right'}));
       sum.d+=num(c.meal);sum.e+=num(c.km);sum.f+=mileage(c);sum.g+=num(c.toll);sum.h+=num(c.accommodation);sum.i+=num(c.entertainment);sum.j+=num(c.sundries);sum.k+=num(c.taxi);sum.l+=num(c.air);sum.m+=tot;sum.o+=adv;sum.p+=tot-adv}
-    cell(1,27,1,27,{text:'Total',bold:true,align:'center'});cell(2,27,2,27);cell(3,27,3,27);
-    [['d',4],['e',5],['f',6],['g',7],['h',8],['i',9],['j',10],['k',11],['l',12],['m',13]].forEach(([k,col])=>cell(col,27,col,27,{text:k==='e'?String(sum.e):sum[k].toFixed(2),bold:true,align:'right'}));
-    cell(14,27,14,27);cell(15,27,15,27,{text:sum.o.toFixed(2),bold:true,align:'right'});cell(16,27,16,27,{text:sum.p.toFixed(2),bold:true,align:'right'});
+    const totRow=(r,lab,S)=>{cell(1,r,3,r,{text:lab,bold:true,align:'center'});
+      [['d',4],['e',5],['f',6],['g',7],['h',8],['i',9],['j',10],['k',11],['l',12],['m',13]].forEach(([k,col])=>cell(col,r,col,r,{text:k==='e'?String(S.e):S[k].toFixed(2),bold:true,align:'right'}));
+      cell(14,r,14,r);cell(15,r,15,r,{text:S.o.toFixed(2),bold:true,align:'right'});cell(16,r,16,r,{text:S.p.toFixed(2),bold:true,align:'right'})};
+    totRow(L(27),multi?'Total (this form)':'Total',sum);
+    if(multi&&pi===chunks.length-1){const G={d:0,e:0,f:0,g:0,h:0,i:0,j:0,k:0,l:0,m:0,o:0,p:0};rows.forEach(c=>{const t=lineTotal(c),a=num(c.advance);G.d+=num(c.meal);G.e+=num(c.km);G.f+=mileage(c);G.g+=num(c.toll);G.h+=num(c.accommodation);G.i+=num(c.entertainment);G.j+=num(c.sundries);G.k+=num(c.taxi);G.l+=num(c.air);G.m+=t;G.o+=a;G.p+=t-a});
+      totRow(L(27)+1,'GRAND TOTAL (all forms)',G)}
     // table 2: purpose of travel
-    cell(1,30,1,30,{text:'Date',bold:true,align:'center'});cell(2,30,3,30,{text:'Destination',bold:true,align:'center'});cell(4,30,14,30,{text:'Purpose for travel',bold:true,align:'center'});
-    for(let k=0;k<11;k++){const r=31+k,c=chunk[k];
+    {const r=L(30);cell(1,r,1,r,{text:'Date',bold:true,align:'center'});cell(2,r,3,r,{text:'Destination',bold:true,align:'center'});cell(4,r,14,r,{text:'Purpose for travel',bold:true,align:'center'})}
+    for(let k=0;k<P;k++){const r=L(31)+k,c=chunk[k];
       cell(1,r,1,r,{text:c?dmy(c.date):'',align:'center'});
       cell(2,r,3,r,{text:c?formDest(c):'',align:'center',wrap:true,size:FS*0.9,min:5});
       cell(4,r,14,r,{text:c?[c.purpose,nameOf('companies',c.companyId)].filter(Boolean).join(' - '):'',align:'left',wrap:true})}
-    T('*Please attach Waze or Google Maps printout for mileage verification.',X[1]+2,base(42));
+    T('*Please attach Waze or Google Maps printout for mileage verification.',X[1]+2,base(L(42)));
     // signature boxes
-    [[1,2,'Approved By (HOD) :'],[3,4,'Checked & Verified by (Finance / HR):'],[5,6,'Date :'],[7,8,"Claimant's Signature:"]].forEach(([a,b,t])=>{cell(a,45,b,45,{text:t,bold:true,align:'center',wrap:true});cell(a,46,b,50)});
+    [[1,2,'Approved By (HOD) :'],[3,4,'Checked & Verified by (Finance / HR):'],[5,6,'Date :'],[7,8,"Claimant's Signature:"]].forEach(([a,b,t])=>{cell(a,L(45),b,L(45),{text:t,bold:true,align:'center',wrap:true});cell(a,L(46),b,L(50))});
   }
   return chunks.length}
 async function claimFormPdf(toDrive){const m=ui.cm||curClaimYM();const rows=D.claims.filter(c=>claimYM(c.date)===m).sort((a,b)=>a.date<b.date?-1:1);
