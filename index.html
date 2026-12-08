@@ -377,7 +377,11 @@ function dash(){
   const wk=D.activities.filter(a=>(a.date||'').slice(0,10)>=ws);
   const calls=wk.filter(a=>a.type==='Call').length;
   const got=wk.filter(a=>a.outcome==='Got contact details').length;
-  const booked=wk.filter(a=>a.outcome==='Presentation booked').length;
+  // booked this week = new meetings + calls logged "Presentation booked" + deals moved to "Presentation booked" (one per company)
+  const bk=new Set();D.meetings.filter(m=>m.status!=='Cancelled'&&String(m.createdAt||'').slice(0,10)>=ws).forEach(m=>bk.add(m.companyId||'m:'+m.id));
+  wk.filter(a=>a.outcome==='Presentation booked').forEach(a=>bk.add(a.companyId||'a:'+a.id));
+  D.deals.filter(d=>String(d.bookedOn||(d.stage==='Presentation booked'?d.updatedAt:'')||'').slice(0,10)>=ws).forEach(d=>bk.add(d.companyId||'d:'+d.id));
+  const booked=bk.size;
   const won=D.deals.filter(d=>d.stage==='Won'&&(d.updatedAt||'').slice(0,10)>=ws).length;
   const open=D.tasks.filter(x=>!x.done);
   const due=open.filter(x=>x.due&&x.due<=t).sort((a,b)=>a.due<b.due?-1:1);
@@ -395,7 +399,7 @@ function dash(){
   <div class="figs">
    <div class="fig"><div class="fig-n">${calls}</div><small>calls this week</small></div>
    <div class="fig"><div class="fig-n">${got}</div><small>contacts obtained this week</small></div>
-   <div class="fig"><div class="fig-n">${booked}</div><small>presentations booked this week</small></div>
+   <div class="fig"><div class="fig-n">${booked}</div><small>meetings / presentations booked this week</small></div>
    <div class="fig"><div class="fig-n">${won}</div><small>deals won this week</small></div>
    <div class="fig ${late?'alert':''}"><div class="fig-n">${due.length}</div><small>follow-ups due${late?` \u00b7 ${late} overdue`:''}</small></div>
    <div class="fig"><div class="fig-n" style="font-size:clamp(20px,2.4vw,26px)">${esc(rm(pv))}</div><small>open pipeline, ${openDeals.length} deals</small></div>
@@ -497,7 +501,7 @@ function closeModal(){$('#modal').hidden=true;editing=null}
 
 async function put(k,id,data){
   const now=new Date().toISOString();
-  if(k==='deals'){const old=id?byId(k,id):null;const i=STAGES.indexOf(data.stage);const prev=old&&old.maxStage!=null?old.maxStage:(old?STAGES.indexOf(old.stage):0);data.maxStage=data.stage==='Lost'?Math.max(prev,0):Math.max(prev,i)}
+  if(k==='deals'){const old=id?byId(k,id):null;if(data.stage==='Presentation booked'&&(!old||old.stage!=='Presentation booked'))data.bookedOn=today();const i=STAGES.indexOf(data.stage);const prev=old&&old.maxStage!=null?old.maxStage:(old?STAGES.indexOf(old.stage):0);data.maxStage=data.stage==='Lost'?Math.max(prev,0):Math.max(prev,i)}
   try{
     if(id){const old=byId(k,id)||{};const{id:_,...rest}=old;await db.collection(k).doc(id).set({...rest,...data,updatedAt:now})}
     else{const ref=await db.collection(k).add({...data,createdAt:now,updatedAt:now});return ref.id}
@@ -1333,6 +1337,14 @@ function photoRows(){return rEdit.photos.length?rEdit.photos.map((p,i)=>`<li><sp
 function openReport(id,pre={}){
   const old=id?byId('reports',id):null;if(id&&!old)return;
   let r=old?{...old}:{...pre};
+  if(old&&!old.reportRef){// report saved in the older "meeting report" format: carry its answers into the visit report fields
+    const mm=old.meetingId&&byId('meetings',old.meetingId);r.theirAttendees=r.theirAttendees||old.attendees||'';r.time=r.time||(mm&&mm.time)||'';
+    r.expects=r.expects||[old.pains,old.questions&&('Questions: '+old.questions),old.competitor&&('Current system / competitor: '+old.competitor),old.estates&&('Estates: '+old.estates+(old.hectares?', '+old.hectares+' ha':''))].filter(Boolean).join('\n');
+    r.presented=r.presented||(Array.isArray(old.modules)&&old.modules.length?'MyPalm Plantation modules: '+old.modules.join(', '):'');
+    if(!Array.isArray(r.products)&&Array.isArray(old.modules)&&old.modules.length)r.products=['MyPalm Plantation'];
+    r.outcome=r.outcome||old.outcome||'';r.timeline=r.timeline||old.timeline||'';r.budget=r.budget||(old.budget&&old.budget!=='Unknown'?old.budget:'');
+    if(typeof old.actions==='string'&&old.actions.trim())r.actions=old.actions.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>({action:x,owner:'',due:'',status:'Open',taskId:old.tasksCreated?'old':''}));
+    r.visitType=r.visitType||'First visit';r.salesperson=r.salesperson||CS.claimant||'';r.region=r.region||'Malaysia';r.preparedBy=r.preparedBy||CS.claimant||'';r.reportRef=nextRef(r.date)}
   if(!old){const m=pre.meetingId&&byId('meetings',pre.meetingId);
     if(m){r.date=m.date;r.time=m.time||'';r.companyId=m.companyId;r.theirAttendees=m.attendees||'';r.visitType=/demo/i.test(m.type||m.title||'')?'Demo':'';if(m.venue==='Estate'&&m.place)r.estate=m.place}
     r.date=r.date||today();const co=byId('companies',r.companyId);
