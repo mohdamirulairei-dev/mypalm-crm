@@ -147,6 +147,7 @@ fieldset.mods legend{font-size:13px;font-weight:600;color:var(--mute);padding:0 
 .aisug{width:100%;box-sizing:border-box;border:1px solid var(--leaf);border-radius:10px;padding:10px 12px;background:var(--soft);display:grid;gap:8px}
 .aisug[hidden]{display:none}.aisug b{font-size:12.5px;color:var(--leaf)}.aitxt{white-space:pre-wrap;font-weight:400;font-size:14.5px;line-height:1.45;color:var(--ink)}
 .todaycard .list li.did .what{text-decoration:line-through;color:var(--mute)}.todaycard h3.sub{font-size:14px;margin:12px 0 4px;color:var(--mute)}
+.lblrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pday{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--soft)}
 .pday-h{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}.pday-h .btn{margin-left:auto}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -1162,12 +1163,15 @@ function planView(){const ps=allPlans();const tw=monOf(),nw=addDays(tw,7);
   ${todayCard()}<div class="card">${ps.length?`<ul class="list">${ps.map(row).join('')}</ul>`:'<p class="empty">No weekly plans yet. Tap \u201cPlan next week\u201d to start. The app fills in your meetings and follow-ups for you.</p>'}</div>`}
 let pEdit=null;
 function lastWeekSummary(w){const a=addDays(w,-7),b=addDays(w,-1);const inW=s=>{s=String(s||'').slice(0,10);return s>=a&&s<=b};
-  const calls=D.activities.filter(x=>inW(x.date)&&x.type==='Call').length,acts=D.activities.filter(x=>inW(x.date)).length;
-  const meets=D.meetings.filter(x=>inW(x.date)&&x.status!=='Cancelled'),reps=D.reports.filter(x=>inW(x.date));
+  const acts=D.activities.filter(x=>inW(x.date));const calls=acts.filter(x=>x.type==='Call').length,emails=acts.filter(x=>x.type==='Email').length,wa=acts.filter(x=>x.type==='WhatsApp').length;
+  const visited=[];const add=n=>{n=String(n||'').trim();if(n&&!visited.includes(n))visited.push(n)};
+  D.meetings.filter(x=>inW(x.date)&&x.status!=='Cancelled').forEach(m=>add(nameOf('companies',m.companyId)||m.title));
+  const reps=D.reports.filter(x=>inW(x.date));reps.forEach(r=>add(nameOf('companies',r.companyId)));
   const nc=D.companies.filter(x=>inW(x.createdAt)).length;
-  const L=[`Last week (${dShort(a)} to ${dShort(b)}):`,`- ${calls} calls made (${acts} activities logged)`,`- ${meets.length} meetings / visits`+(meets.length?': '+meets.map(m=>nameOf('companies',m.companyId)||m.title).filter(Boolean).slice(0,6).join(', '):''),`- ${reps.length} client visit reports written`];
-  if(nc)L.push(`- ${nc} new companies added`);
-  const moved=D.deals.filter(x=>inW(x.updatedAt)&&x.stage);if(moved.length)L.push('- Deals updated: '+moved.slice(0,6).map(d=>(nameOf('companies',d.companyId)||d.title||'deal')+' ('+d.stage+')').join(', '));
+  const L=[`Last week (${dShort(a)} to ${dShort(b)}):`,`- ${calls} calls, ${emails} emails${wa?`, ${wa} WhatsApp`:''} logged`,`- ${visited.length} meetings / visits`+(visited.length?': '+visited.slice(0,8).join(', '):''),`- ${reps.length} client visit report${reps.length===1?'':'s'} written`];
+  if(nc)L.push(`- ${nc} new compan${nc===1?'y':'ies'} added to the CRM`);
+  const moved=D.deals.filter(x=>(x.bookedOn?inW(x.bookedOn):(inW(x.updatedAt)&&String(x.updatedAt)!==String(x.createdAt)))&&STAGES.indexOf(x.stage)>=STAGES.indexOf('Presentation booked')&&x.stage!=='Lost');
+  if(moved.length)L.push('- Deals moving forward: '+moved.slice(0,8).map(d=>(nameOf('companies',d.companyId)||d.title||'deal')+' ('+d.stage+')').join(', '));
   return L.join('\n')}
 function fillFromCrm(){let n=0;
   for(const d of planDays(pEdit)){const arr=pEdit.days[d]=pEdit.days[d]||[];const has=t=>arr.some(x=>(x.purpose||'').trim().toLowerCase()===t.trim().toLowerCase());
@@ -1182,7 +1186,8 @@ function pDays(){return planDays(pEdit).map((d,k)=>{const arr=pEdit.days[d]=pEdi
   return `<div class="pday"><div class="pday-h"><b>${DAYN[k]}</b> <span class="note">${esc(dLong(d))}</span><button class="btn sm" type="button" data-padd="${d}">+ Add</button></div><ol class="plist">${arr.map((x,i)=>pRow(d,i,x)).join('')}</ol></div>`}).join('')}
 function openPlan(w){w=monOf(w);const old=planOf(w);
   pEdit=old?JSON.parse(JSON.stringify(old)):{week:w,sat:false,days:{},achievements:'',targets:'',support:'',status:'Draft'};pEdit.days=pEdit.days||{};
-  let filled=0;if(!old){filled=fillFromCrm();pEdit.achievements=lastWeekSummary(w)}
+  let filled=0;if(!old){filled=fillFromCrm();pEdit.achievements=lastWeekSummary(w);pEdit.achAuto=pEdit.achievements}
+  else if(!pEdit.achievements||pEdit.achievements===pEdit.achAuto||/^Last week \(/.test(pEdit.achievements)&&!pEdit.achEdited){const fresh=lastWeekSummary(w);if(fresh!==pEdit.achievements){pEdit.achievements=fresh;pEdit.achAuto=fresh}}
   editing={k:'plan'};
   const opts=[...new Set([...D.companies.map(c=>c.name),...D.meetings.map(m=>m.place),'AIREI office (Cyberjaya)'].map(x=>String(x||'').trim()).filter(Boolean))].sort();
   $('#sheet').innerHTML=`<h2>Weekly plan: ${esc(weekLabel(pEdit))}</h2><p class="note">${old?'':`${filled?`I added ${filled} meeting${filled>1?'s':''} and follow-up${filled>1?'s':''} from your CRM. `:''}`}Add what you plan to do each day, then save and send it to ${esc(CS.bossName||'your HOD')}.</p>
@@ -1190,7 +1195,7 @@ function openPlan(w){w=monOf(w);const old=planOf(w);
   <div class="wide rowacts"><button class="btn sm" type="button" id="p-fill">Fill from my CRM</button><label class="chk"><input type="checkbox" id="p-sat"${pEdit.sat?' checked':''}> Include Saturday</label></div>
   <div class="wide" id="p-days">${pDays()}</div><datalist id="dl-pplace">${opts.map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
   <label class="wide">Targets for this week<textarea name="targets" rows="3" placeholder="e.g. 20 calls, 2 demos, send 1 proposal">${esc(pEdit.targets||'')}</textarea></label>
-  <label class="wide">Last week's achievements<textarea name="achievements" rows="5">${esc(pEdit.achievements||'')}</textarea></label>
+  <label class="wide"><span class="lblrow">Last week's achievements <button class="btn sm" type="button" id="p-ach">\x26#8635; Update from CRM</button></span><textarea name="achievements" rows="6">${esc(pEdit.achievements||'')}</textarea></label>
   <label class="wide">Support needed from HOD<textarea name="support" rows="2">${esc(pEdit.support||'')}</textarea></label></form>
   <div class="acts">${old?`<button class="btn warn l" id="p-del" type="button">Delete</button>`:''}<button class="btn" type="button" id="p-pdf">Download PDF</button><button class="btn" type="button" id="p-mail">Email to HOD</button><button class="btn" type="button" id="p-copy">Copy</button><button class="btn" id="cancel" type="button">Close</button><button class="btn pri" id="p-save" type="button">Save plan</button></div>`;
   const box=$('#p-days');const key=s=>s.split('|');
@@ -1202,6 +1207,8 @@ function openPlan(w){w=monOf(w);const old=planOf(w);
   $('#p-sat').addEventListener('change',e=>{pEdit.sat=e.target.checked;box.innerHTML=pDays();$('#sheet h2').textContent='Weekly plan: '+weekLabel(pEdit)});
   $('#p-fill').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const n=fillFromCrm();box.innerHTML=pDays();toast(n?`Added ${n} item${n>1?'s':''} from your meetings and tasks.`:'Nothing new found in your meetings and tasks for this week.')});
   const on=(id,fn)=>$(id)&&$(id).addEventListener('click',e=>{e.preventDefault();e.stopPropagation();fn(e.currentTarget)});
+  on('#p-ach',()=>{const t=$('#pf').elements.achievements;const fresh=lastWeekSummary(pEdit.week);t.value=fresh;pEdit.achAuto=fresh;pEdit.achEdited=false;toast('Updated with the latest from your CRM')});
+  $('#pf').elements.achievements.addEventListener('input',()=>{pEdit.achEdited=true});
   on('#p-save',()=>savePlan(true));on('#p-pdf',planPdf);on('#p-mail',planMail);
   on('#p-copy',async()=>{readPlan();try{await navigator.clipboard.writeText(planText(pEdit));toast('Plan copied')}catch(err){toast('Copy is blocked here. Use Email instead.')}});
   on('#p-del',async b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again to delete';return}const n={...CS};delete n[PKEY(pEdit.week)];try{await db.doc('meta/settings').set(n);CS=n;closeModal();toast('Plan deleted');render()}catch(err){toast('Could not delete. Try again.')}});
