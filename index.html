@@ -335,9 +335,9 @@ const C={
  reports:{one:'Visit report',fields:[['date','Visit date','date',1],['reportRef','Report reference'],['visitType','Visit type','select',['First visit','Follow-up','Demo','Other']],['companyId','Client company','ref:companies'],['estate','Mill or estate'],['contact','Contact person'],['stage','Current stage'],['presented','What we presented','textarea'],['expects','What the client expects','textarea'],['outcome','Main outcome','textarea'],['nextContact','Next contact'],['nextDate','Next contact date','date'],['preparedBy','Prepared by'],['reviewedBy','Reviewed by']],cols:['date','reportRef','companyId','estate','visitType','stage']},
  meetings:{one:'Meeting',fields:[['title','Title','text',1],['date','Date','date'],['time','Time','time'],['companyId','Company','ref:companies'],['venue','Where','select',['HQ office','Estate','Teams / online','Other']],['place','Address / link'],['status','Status','select',['Scheduled','Done','Rescheduled','Cancelled']],['attendees','Attendees','textarea'],['notes','Notes & next step','textarea']],cols:['date','time','title','companyId','venue','status']}
 };
-const MODS={crm:{home:'dashboard',views:['dashboard','pipeline','companies','contacts','deals','tasks','activities'],btn:'+ Log a call'},meeting:{home:'meetings',views:['meetings','reports','weekly'],btn:'+ New meeting'},claim:{home:'claimdash',views:['claimdash','claims'],btn:'+ New claim'}};
+const MODS={crm:{home:'dashboard',views:['dashboard','pipeline','companies','contacts','deals','tasks','activities'],btn:'+ Log a call'},meeting:{home:'meetings',views:['meetings','reports','weekly','daily'],btn:'+ New meeting'},claim:{home:'claimdash',views:['claimdash','claims'],btn:'+ New claim'}};
 const modOf=v=>Object.keys(MODS).find(k=>MODS[k].views.includes(v))||'crm';
-const VIEWS=[['dashboard','Dashboard'],['pipeline','Pipeline'],['outlook','Outlook'],['companies','Companies'],['contacts','Contacts'],['meetings','Meetings'],['tasks','Tasks'],['activities','Activities'],['deals','Deals'],['reports','Visit reports'],['weekly','Weekly plan'],['claims','My Claims'],['claimdash','Claims dashboard']];
+const VIEWS=[['dashboard','Dashboard'],['pipeline','Pipeline'],['outlook','Outlook'],['companies','Companies'],['contacts','Contacts'],['meetings','Meetings'],['tasks','Tasks'],['activities','Activities'],['deals','Deals'],['reports','Visit reports'],['weekly','Weekly plan'],['daily','Daily report'],['claims','My Claims'],['claimdash','Claims dashboard']];
 const D={};Object.keys(C).forEach(k=>D[k]=[]);
 const ui={q:{},f:{},showDone:false,lang:'en'};
 let db=null,mcp=null,loaded=0,booted=false;
@@ -381,6 +381,7 @@ function render(){
   else if(cur==='claims')m.innerHTML=claimsView();
   else if(cur==='claimdash')m.innerHTML=claimDash();
   else if(cur==='weekly')m.innerHTML=planView();
+  else if(cur==='daily')m.innerHTML=dailyView();
   else m.innerHTML=listView(cur);
   if(keep!==null){const q=$('#q');if(q){q.focus();q.setSelectionRange(keep,keep)}}
   if(booted)maybeBrief();
@@ -515,7 +516,8 @@ function closeModal(){$('#modal').hidden=true;editing=null}
 
 async function put(k,id,data){
   const now=new Date().toISOString();
-  if(k==='deals'){const old=id?byId(k,id):null;if(data.stage==='Presentation booked'&&(!old||old.stage!=='Presentation booked'))data.bookedOn=today();const i=STAGES.indexOf(data.stage);const prev=old&&old.maxStage!=null?old.maxStage:(old?STAGES.indexOf(old.stage):0);data.maxStage=data.stage==='Lost'?Math.max(prev,0):Math.max(prev,i)}
+  if(k==='tasks'&&(data.done===true||data.done==='TRUE')){const o=id?byId(k,id):null;if(!o||!(o.done===true||o.done==='TRUE'))data.doneOn=today()}
+  if(k==='deals'){const old=id?byId(k,id):null;if(!old||old.stage!==data.stage)data.stageOn=today();if(data.stage==='Presentation booked'&&(!old||old.stage!=='Presentation booked'))data.bookedOn=today();const i=STAGES.indexOf(data.stage);const prev=old&&old.maxStage!=null?old.maxStage:(old?STAGES.indexOf(old.stage):0);data.maxStage=data.stage==='Lost'?Math.max(prev,0):Math.max(prev,i)}
   try{
     if(id){const old=byId(k,id)||{};const{id:_,...rest}=old;await db.collection(k).doc(id).set({...rest,...data,updatedAt:now})}
     else{const ref=await db.collection(k).add({...data,createdAt:now,updatedAt:now});return ref.id}
@@ -1159,7 +1161,7 @@ function todayCard(){const {t,p,items,meets,due}=todayInfo();const dn=new Date()
     :`<p class="empty">${dn===0||dn===6?'Weekend. Nothing planned today.':'Nothing planned for today in your weekly plan.'} <a href="#" data-plan="${monOf(t)}">Open plan</a></p>`;
   return `<div class="card todaycard"><h2>Today's plan <span>${items.length?`${left} of ${items.length} left \u00b7 `:''}<a href="#" data-plan="${monOf(t)}">weekly plan</a></span></h2>${planHtml}
   ${meets.length?`<h3 class="sub">Meetings today</h3><ul class="list">${meets.map(x=>`<li data-open="meetings:${esc(x.id)}" style="cursor:pointer"><span class="when">${esc(x.time||'Today')}</span><span class="what">${esc(x.title)}<small>${esc([nameOf('companies',x.companyId),x.place].filter(Boolean).join(' \u00b7 '))}</small></span></li>`).join('')}</ul>`:''}
-  ${due.length?`<p class="note">Also ${due.length} follow-up${due.length>1?'s':''} due. <a href="#tasks">See tasks</a></p>`:''}</div>`}
+  ${due.length?`<p class="note">Also ${due.length} follow-up${due.length>1?'s':''} due. <a href="#tasks">See tasks</a></p>`:''}<p class="note" style="margin-top:10px">End of day? <a href="#" data-dr="${t}">${drOf(t)?(drOf(t).status==='Sent'?'Daily report sent \u2713 (open)':'Finish your daily report'):'Write your daily report for management'}</a></p></div>`}
 async function togglePlanDone(i){const t=today(),w=monOf(t),p=planOf(w);if(!p||!p.days||!p.days[t]||!p.days[t][i])return;const x=p.days[t][i];x.done=!x.done;
   const n={...CS,[PKEY(w)]:JSON.stringify(p)};try{await db.doc('meta/settings').set(n);CS=n;render();if(x.done)toast('Nice, marked as done')}catch(e){toast('Could not save. Try again.')}}
 let briefShown=false;
@@ -1168,6 +1170,70 @@ function maybeBrief(){if(briefShown||!db||!D.meetings)return;const t=today();let
   try{localStorage.setItem('crm-brief',t)}catch(e){}
   const bits=[n?`${n} planned activit${n>1?'ies':'y'}`:'',meets.length?`${meets.length} meeting${meets.length>1?'s':''}`:'',due.length?`${due.length} follow-up${due.length>1?'s':''}`:''].filter(Boolean);
   setTimeout(()=>toast(`<b>Today:</b> ${bits.join(', ')}. <a href="#dashboard">See today's plan</a>`,12000),900)}
+// ---------- Daily sales report (stored in Settings as "dailyReport:<date>") ----------
+const DSEC=[['newc','New Client Approaches'],['fu','Client Follow-ups & Updates'],['meet','Meetings / Discussions'],['quote','Quotations / Proposals Prepared or Submitted'],['other','Other Activities Completed'],['tmr','Tomorrow\u2019s Action Plan']];
+const DKEY=d=>'dailyReport:'+d;
+const drOf=d=>{const v=CS[DKEY(d)];if(!v)return null;try{return typeof v==='string'?JSON.parse(v):v}catch(e){return null}};
+const allDr=()=>Object.keys(CS).filter(k=>k.startsWith('dailyReport:')).map(k=>drOf(k.slice(12))).filter(Boolean).sort((a,b)=>a.date<b.date?1:-1);
+const drName=()=>String(CS.reportName||String(CS.claimant||'').split(/\s+bin\s+|\s+binti\s+/i)[0].split(/\s+/).filter(w=>!/^(mohd|mohamad|muhammad|muhamad|md)$/i.test(w))[0]||'').toUpperCase();
+const nextWorkDay=d=>{let n=addDays(d,1);const p=planOf(monOf(n));const dw=x=>new Date(x+'T00:00').getDay();while(dw(n)===0||(dw(n)===6&&!(p&&p.sat)))n=addDays(n,1);return n};
+const clip=(s,n=90)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'\u2026':s};
+function dailyFromCrm(d){
+  const on=s=>String(s||'').slice(0,10)===d;const co=id=>nameOf('companies',id);const ct=id=>{const c=byId('contacts',id);return c?c.name+(c.title?' ('+c.title+')':''):''};
+  const S={newc:[],fu:[],meet:[],quote:[],other:[],tmr:[]};const add=(k,s)=>{s=String(s||'').trim();if(s&&!S[k].some(x=>x.toLowerCase()===s.toLowerCase()))S[k].push(s)};
+  const firstTouch=new Set(D.companies.filter(c=>on(c.createdAt)).map(c=>c.id));
+  D.activities.forEach(a=>{if(!a.companyId)return;if(!D.activities.some(b=>b.companyId===a.companyId&&String(b.date||'').slice(0,10)<d)&&on(a.date))firstTouch.add(a.companyId)});
+  const metCo=new Set();
+  D.meetings.filter(m=>m.date===d&&m.status!=='Cancelled').forEach(m=>{metCo.add(m.companyId);add('meet',[co(m.companyId)||m.title,m.companyId&&m.title&&!m.title.includes(co(m.companyId))?m.title:'',m.venue==='Teams / online'?'online':m.place?'@ '+clip(m.place,40):'',m.notes?clip(m.notes,80):''].filter(Boolean).join(' \u2013 '))});
+  D.reports.filter(r=>r.date===d).forEach(r=>{metCo.add(r.companyId);if(!S.meet.some(x=>x.startsWith(co(r.companyId)||'~')))add('meet',[co(r.companyId),r.estate,r.visitType,clip(r.presented||r.expects,80)].filter(Boolean).join(' \u2013 '))});
+  const grp={};D.activities.filter(a=>on(a.date)).sort((a,b)=>a.date<b.date?-1:1).forEach(a=>{
+    let sec=['Meeting','Presentation','Demo'].includes(a.type)?'meet':firstTouch.has(a.companyId)?'newc':'fu';if(sec==='meet'&&metCo.has(a.companyId)&&a.companyId)return;
+    const key=sec+'|'+(a.companyId||a.contactId||a.id);(grp[key]=grp[key]||{sec,c:co(a.companyId),acts:[]}).acts.push(a)});
+  Object.values(grp).forEach(g=>{const A=g.acts,people=[...new Set(A.map(a=>{const c=byId('contacts',a.contactId);return c?c.name:''}).filter(Boolean))];
+    const types=[...new Set(A.map(a=>a.type))];const tl=types.map(t=>{const n=A.filter(a=>a.type===t).length;return n>1?n+' '+(t==='Email'?'emails':t==='WhatsApp'?'WhatsApps':t.toLowerCase()+'s'):t}).join(', ');
+    const who=people.length>2?people.length+' contacts':people.join(', ');const outs=[...new Set(A.map(a=>a.outcome).filter(o=>o&&o!=='Other'))];
+    const notes=[...new Set(A.map(a=>clip(a.notes,70).replace(/[.;,\s]+$/,'')).filter(Boolean))];
+    add(g.sec,[(g.c||people[0]||'Client')+(who&&!(g.c||'').toLowerCase().includes(who.toLowerCase())&&!(people.length===1&&!g.c)?' ('+who+')':''),tl,outs.join(', '),notes.slice(0,2).join('; ')+(notes.length>2?' (+'+(notes.length-2)+' more)':'')].filter(Boolean).join(' \u2013 '));if(g.sec==='meet')metCo.add(A[0].companyId)});
+  D.companies.filter(c=>on(c.createdAt)).forEach(c=>{if(!S.newc.some(x=>x.startsWith(c.name)))add('newc',c.name+' \u2013 new lead added'+(c.state?' ('+c.state+')':''))});
+  D.deals.filter(x=>['Proposal sent','Negotiation'].includes(x.stage)&&(x.stageOn?x.stageOn===d:on(x.updatedAt))).forEach(x=>add('quote',[co(x.companyId)||x.title,x.stage==='Proposal sent'?'proposal / quotation submitted':'negotiation',x.value?'RM '+Number(x.value).toLocaleString('en-MY'):''].filter(Boolean).join(' \u2013 ')));
+  D.tasks.filter(t=>(t.done===true||t.done==='TRUE')&&(t.doneOn?t.doneOn===d:on(t.updatedAt))).forEach(t=>{if(/quot|proposal/i.test(t.title||''))add('quote',t.title);else add('other',t.title+(t.companyId&&!String(t.title).includes(co(t.companyId))?' \u2013 '+co(t.companyId):''))});
+  D.reports.filter(r=>on(r.createdAt)).forEach(r=>add('other','Client visit report written \u2013 '+(co(r.companyId)||r.estate||'')));
+  const pd=planOf(monOf(d));((pd&&pd.days||{})[d]||[]).filter(x=>x.done).forEach(x=>{const s=(/office/i.test(x.place||'')||x.type==='Office work')&&x.purpose?x.purpose:[x.place,x.purpose].filter(Boolean).join(' \u2013 ');if(!s)return;const all=[...S.newc,...S.fu,...S.meet,...S.quote,...S.other].join('|').toLowerCase();if(x.place&&all.includes(String(x.place).toLowerCase()))return;add(x.type==='Proposal / quotation'?'quote':'other',s)});
+  const nd=nextWorkDay(d),pn=planOf(monOf(nd));
+  ((pn&&pn.days||{})[nd]||[]).forEach(x=>{const off=/office/i.test(x.place||'')||x.type==='Office work';add('tmr',off&&x.purpose?x.purpose:[x.place,x.purpose].filter(Boolean).join(' \u2013 ')||x.type)});
+  D.meetings.filter(m=>m.date===nd&&m.status!=='Cancelled').forEach(m=>{const c=co(m.companyId);if(c&&S.tmr.some(x=>x.includes(c)))return;add('tmr',(m.time?m.time+' ':'')+[c,m.title].filter(Boolean).join(' \u2013 '))});
+  D.tasks.filter(t=>!(t.done===true||t.done==='TRUE')&&t.due===nd).forEach(t=>add('tmr',t.title));
+  return {S,nd}}
+function drText(r){const L=['*Daily Sales Report*','','\u{1F464} Sales Team Member: '+(r.name||drName()),'\u{1F4C5} Date: '+dmy(r.date),''];
+  DSEC.forEach(([k,l])=>{const items=String(r[k]||'').split('\n').map(s=>s.replace(/^\s*[-\u2022*]\s*/,'').trim()).filter(Boolean);L.push('* '+l+':');(items.length?items:['']).forEach(s=>L.push('- '+s));L.push('')});
+  return L.join('\n').replace(/\n+$/,'').replace(/- \n/g,'-\n').replace(/- $/,'-')}
+function dailyView(){const t=today(),rs=allDr();const mine=drOf(t);
+  return `<div class="head"><div><h1>Daily report</h1><p>Your Daily Sales Report for management, filled from what you logged in the CRM today. Check it, then send it on WhatsApp.</p></div>
+  <div class="sp"><button class="btn pri" type="button" data-dr="${t}">${mine?'Open':'Write'} today's report</button></div></div>
+  <div class="card">${rs.length?`<ul class="list">${rs.map(r=>{const n=DSEC.reduce((a,[k])=>a+String(r[k]||'').split('\n').filter(s=>s.replace(/^[-\s]+/,'')).length,0);return `<li data-dr="${esc(r.date)}" style="cursor:pointer"><span class="when">${esc(dShort(r.date))}</span><span class="what"><b>${esc(new Date(r.date+'T00:00').toLocaleDateString('en-GB',{weekday:'long'}))}</b><small>${n} item${n===1?'':'s'}</small></span><span class="pill ${r.status==='Sent'?'won':''}">${r.status==='Sent'?'Sent':'Draft'}</span></li>`}).join('')}</ul>`:'<p class="empty">No daily reports yet. Tap \u201cWrite today\u2019s report\u201d. Everything you logged today is filled in for you.</p>'}</div>`}
+let drEdit=null;
+function openDaily(d){const old=drOf(d);const {S,nd}=dailyFromCrm(d);
+  drEdit=old?{...old}:{date:d,name:drName(),status:'Draft',...Object.fromEntries(DSEC.map(([k])=>[k,S[k].join('\n')]))};
+  const auto=Object.fromEntries(DSEC.map(([k])=>[k,S[k].length]));const n=Object.values(auto).reduce((a,b)=>a+b,0);
+  editing={k:'daily'};
+  $('#sheet').innerHTML=`<h2>Daily Sales Report: ${esc(dLong(d))}</h2><p class="note">${old?'Saved report. Press \u201cRefresh from CRM\u201d to add anything new you logged.':n?`I filled in ${n} item${n>1?'s':''} from your CRM. Check them, add anything missing (one per line), then send.`:'Nothing logged in the CRM for this day yet. Type your items below (one per line), or log your calls and meetings first.'}</p>
+  <form id="drf" class="form" onsubmit="return false">
+  <label>Name<input name="name" value="${esc(drEdit.name||'')}"></label><label>Date<input name="date" type="date" value="${esc(d)}" disabled></label>
+  ${DSEC.map(([k,l])=>`<label class="wide">${esc(l)}${k==='tmr'?` <span class="note">(${esc(dLong(nd))})</span>`:''}<textarea name="${k}" rows="${Math.max(2,Math.min(8,String(drEdit[k]||'').split('\n').length+1))}" placeholder="One item per line">${esc(drEdit[k]||'')}</textarea></label>`).join('')}
+  </form>
+  <h3 class="sub" style="margin:14px 0 6px">WhatsApp preview</h3><pre id="dr-prev" style="white-space:pre-wrap;background:#e7f8dc;border:1px solid #cfe9bd;border-radius:10px;padding:12px;font:14px/1.45 system-ui,sans-serif;margin:0;max-height:320px;overflow:auto"></pre>
+  <div class="acts">${old?`<button class="btn warn l" id="dr-del" type="button">Delete</button>`:''}<button class="btn" type="button" id="dr-fill">\x26#8635; Refresh from CRM</button><button class="btn" type="button" id="dr-copy">Copy</button><button class="btn" id="cancel" type="button">Close</button><button class="btn" type="button" id="dr-save">Save</button><button class="btn pri" type="button" id="dr-wa" style="background:#1f9d55;border-color:#1f9d55">Send to WhatsApp</button></div>`;
+  const fm=$('#drf');const read=()=>{const f=fm.elements;drEdit.name=f.name.value.trim();DSEC.forEach(([k])=>drEdit[k]=f[k].value)};
+  const prev=()=>{read();$('#dr-prev').textContent=drText(drEdit)};fm.addEventListener('input',prev);prev();
+  const on=(s,f)=>{const e=$(s);if(e)e.addEventListener('click',f)};
+  on('#dr-fill',()=>{read();const {S}=dailyFromCrm(d);let added=0;DSEC.forEach(([k])=>{const have=String(drEdit[k]||'').split('\n').map(s=>s.trim().toLowerCase()).filter(Boolean);const extra=S[k].filter(s=>!have.includes(s.toLowerCase()));if(extra.length){fm.elements[k].value=(drEdit[k].trim()?drEdit[k].trim()+'\n':'')+extra.join('\n');added+=extra.length}});prev();toast(added?`Added ${added} new item${added>1?'s':''} from the CRM`:'Nothing new in the CRM for this day')});
+  on('#dr-copy',async()=>{prev();try{await navigator.clipboard.writeText(drText(drEdit));toast('Report copied. Paste it in WhatsApp.')}catch(err){toast('Copy is blocked here. Use Send to WhatsApp.')}});
+  on('#dr-save',async()=>{read();await saveDaily(true)});
+  on('#dr-wa',async()=>{prev();const txt=drText(drEdit);const w=window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');if(!w)location.href='https://wa.me/?text='+encodeURIComponent(txt);drEdit.status='Sent';drEdit.sentAt=new Date().toISOString();try{await saveDaily(false);toast('WhatsApp opened. Choose the management group and press Send.',7000)}catch(e){}});
+  on('#dr-del',async()=>{if(!confirm('Delete this daily report?'))return;const n={...CS};delete n[DKEY(d)];try{await db.doc('meta/settings').set(n);CS=n;closeModal();render();toast('Deleted')}catch(e){toast('Could not delete. Try again.')}});
+  showModal()}
+async function saveDaily(close){const r={...drEdit};if(r.name&&r.name!==drName()&&!CS.reportName)CS.reportName=r.name;const n={...CS,[DKEY(r.date)]:JSON.stringify(r)};if(r.name)n.reportName=r.name;
+  try{await db.doc('meta/settings').set(n);CS=n;if(close){closeModal();toast('Daily report saved')}render();return r}catch(e){toast('Could not save the report. Try again.');throw e}}
 function planView(){const ps=allPlans();const tw=monOf(),nw=addDays(tw,7);
   const row=p=>{const n=planDays(p).reduce((a,d)=>a+((p.days||{})[d]||[]).filter(x=>x.place||x.purpose).length,0);
     return `<li data-plan="${esc(p.week)}" style="cursor:pointer"><span class="when">${esc(dShort(p.week))}</span><span class="what"><b>Week of ${esc(weekLabel(p))}</b><small>${n} planned activit${n===1?'y':'ies'}${p.week===tw?' \u00b7 this week':p.week===nw?' \u00b7 next week':''}</small></span><span class="pill ${p.status==='Sent'?'won':''}">${esc(p.status==='Sent'?'Sent '+(p.sentOn?dmy(p.sentOn):''):'Draft')}</span></li>`};
@@ -1661,7 +1727,7 @@ async function saveMeeting(){const f=$('#mf');if(!f.reportValidity())return;
 
 document.addEventListener('click',async e=>{
   if(!e.target.closest('#topmenu,#b-more')){const tp=document.querySelector('.top');if(tp)tp.classList.remove('open')}
-  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,#b-import,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-plan],[data-pdone],#p-blank,[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-xlsx,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-pdf,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
+  const t=e.target.closest('#em-ol,#em-mailto,#b-folder,#b-more,#b-import,[data-mtype],[data-venue],#m-save,#m-del,[data-go],[data-cmark],[data-arem],[data-report],[data-plan],[data-dr],[data-pdone],#p-blank,[data-claimfor],#c-new,#c-settings,#s-save,#c-save,#c-del,#c-xls,#c-xlsx,#c-pdf,#c-xls-drive,#c-pdf-drive,#r-save,#r-del,#r-mail,#r-doc,#r-pdf,#r-copy,[data-wa],[data-mail],[data-copy],[data-rlang],[data-rtpl],[data-logmail],[data-addcal],#olconnect,#olrefresh,#em-go,#wa-go,[data-open],[data-new],[data-done],[data-card],[data-log],[data-lang],[data-sec],#cancel,#save,#del,#qsave,#sclose,#b-script,#b-export,#b-log');
   if(!t||e.target.closest('select,input[type=checkbox]'))return;
   if(t.dataset.mtype&&mEdit){mEdit.type=t.dataset.mtype;document.querySelectorAll('#m-types button').forEach(b=>b.classList.toggle('on',b.dataset.mtype===mEdit.type));mEdit.autoTitle&&mEdit.autoTitle();return}
   if(t.dataset.venue&&mEdit){mEdit.venue=t.dataset.venue;document.querySelectorAll('#m-venue button').forEach(b=>b.classList.toggle('on',b.dataset.venue===mEdit.venue));$('#m-placelbl').textContent=(VENUES.find(x=>x[0]===mEdit.venue)||VENUES[3])[1];return}
@@ -1681,6 +1747,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.arem!==undefined&&cEdit){cEdit.att.splice(Number(t.dataset.arem),1);$('#c-att').innerHTML=attRows();return}
   if(t.dataset.report){const r=D.reports.find(x=>x.meetingId===t.dataset.report);return r?openReport(r.id):openReport(null,{meetingId:t.dataset.report})}
   if(t.dataset.plan){e.preventDefault();return openPlan(t.dataset.plan)}
+  if(t.dataset.dr){e.preventDefault();return openDaily(t.dataset.dr)}
   if(t.dataset.pdone!==undefined)return togglePlanDone(+t.dataset.pdone);
   if(t.id==='p-blank')return blankPlanPdf(t);
   if(t.dataset.claimfor)return openClaim(null,{meetingId:t.dataset.claimfor});
